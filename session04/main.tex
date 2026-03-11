@@ -1,0 +1,104 @@
+%% ============================================================
+\section{Slippery Walk Five: A Chain MDP}
+%% ============================================================
+
+The \textbf{Slippery Walk Five (SWF)} environment is a 7-state chain with
+stochastic transitions, used to derive iterative policy evaluation concretely.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.4cm, >={Stealth}]
+  \foreach \i/\l in {0/H, 1/0, 2/1, 3/2, 4/S, 5/3, 6/4, 7/5, 8/G} {
+    \node[draw, rectangle, minimum width=0.9cm, minimum height=0.7cm] (n\i) at (\i*1.25,0) {\small\l};
+  }
+  \draw[->, red!70!black, bend left=35] (n4) to node[above,font=\tiny]{50\%} (n5);
+  \draw[->, blue!70!black] (n4) to [loop above] node[above,font=\tiny]{33\%} ();
+  \draw[->, green!60!black, bend right=35] (n4) to node[below,font=\tiny]{17\%} (n3);
+\end{tikzpicture}
+\caption{Slippery Walk Five: state $S$ has stochastic Right action: 50\% succeeds, 33\% stays, 17\% backward.}
+\label{fig:swf}
+\end{figure}
+
+%% ============================================================
+\section{Recursive Discount Identity}
+%% ============================================================
+
+\begin{equation}
+\label{eq:recursive}
+G_t = R_{t+1} + \gamma G_{t+1}.
+\end{equation}
+
+%% ============================================================
+\section{Full Bellman Expansion}
+%% ============================================================
+
+\begin{align}
+V^\pi(s) &= \sum_a \pi(a \mid s) \sum_{s'} P(s' \mid s, a)
+  \Bigl[r(s, a, s') + \gamma V^\pi(s')\Bigr].
+\label{eq:bellman-full}
+\end{align}
+
+\subsection{State 5 (Adjacent to Goal)}
+
+Expanding for state $s = 5$:
+\begin{align}
+V^\pi(5) &= 0.5 \times 1 + 0.33 \times \gamma V^\pi(5) + 0.17 \times \gamma V^\pi(4).
+\label{eq:v5-expand}
+\end{align}
+
+\begin{keyinsight}
+The self-referential nature is why we use \emph{iterative} policy evaluation:
+start with $V_0(s) = 0$, then repeatedly apply the Bellman operator until convergence.
+\end{keyinsight}
+
+%% ============================================================
+\section{Iterative Policy Evaluation}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{Iterative Policy Evaluation}
+\label{alg:ipe}
+\KwIn{Policy $\pi$, transition model $P$, discount $\gamma$, threshold $\theta$}
+\KwOut{Value function $V^\pi$}
+\BlankLine
+Initialise $V_0(s) \leftarrow 0$ for all $s$\;
+\Repeat{$\max_s |V_{k+1}(s) - V_k(s)| < \theta$}{
+  \For{each state $s \in \mathcal{S}$}{
+    $V_{k+1}(s) \leftarrow \sum_a \pi(a\mid s) \sum_{s'} P(s'\mid s,a)\bigl[R(s,a,s') + \gamma V_k(s')\bigr]$\;
+  }
+  $k \leftarrow k + 1$\;
+}
+\Return{$V_k$}\;
+\end{algorithm}
+
+\begin{table}[h]
+\centering
+\caption{$V^*(k)$ convergence table across iterations (all-right policy on SWF)}
+\label{tab:convergence}
+\begin{tabular}{lccccccc}
+\toprule
+$k$ & $V^*(0)$ & $V^*(1)$ & $V^*(2)$ & $V^*(3)$ & $V^*(4)$ & $V^*(5)$ & $V^*(6)$ \\
+\midrule
+0  & 0 & 0      & 0      & 0      & 0      & 0      & 0 \\
+1  & 0 & 0      & 0      & 0      & 0      & 0.1667 & 0 \\
+5  & 0 & 0.0001 & 0.0018 & 0.0135 & 0.0705 & 0.2883 & 0 \\
+10 & 0 & 0.0014 & 0.0067 & 0.0267 & 0.0959 & 0.3180 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+State 5 converges fastest; state 1 slowest. Think of value as ``news'' travelling
+from the goal outward: at $k=1$ only state 5 has heard about the goal.
+\end{keyinsight}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item SWF chain: 50\%/33\%/17\% right-action transitions.
+  \item Bellman equation: $V^\pi(s) = \sum_a \pi \sum_{s'} P[r + \gamma V^\pi(s')]$.
+  \item Iterative policy evaluation: start $V_0 = 0$, apply Bellman operator, stop when $\max_s \Delta V < \theta$.
+  \item Session~5 implements this in Python on Random Walk and Frozen Lake.
+\end{itemize}

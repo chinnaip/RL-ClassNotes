@@ -1,0 +1,136 @@
+%% ============================================================
+\section{Q-Learning and SARSA Recap}
+%% ============================================================
+
+Before the DQN algorithm walkthrough, a recap of the two TD control methods:
+
+\begin{equation}
+Q^{\text{new}}(s_k,a_k) = Q^{\text{old}}(s_k,a_k)
+  + \alpha\bigl(r_k + \gamma \max_{a'} Q^{\text{old}}(s_{k+1},a') - Q^{\text{old}}(s_k,a_k)\bigr)
+\tag{16}
+\label{eq:q-learning-recap}
+\end{equation}
+
+\begin{equation}
+Q^{\text{new}}(s_k,a_k) = Q^{\text{old}}(s_k,a_k)
+  + \alpha\bigl(r_k + \gamma Q^{\text{old}}(s_{k+1},a_{k+1}) - Q^{\text{old}}(s_k,a_k)\bigr)
+\tag{17}
+\label{eq:sarsa-recap}
+\end{equation}
+
+\begin{keyinsight}
+DQN is equation~\eqref{eq:q-learning-recap} with the Q-table replaced by a neural
+network $Q(s,a;\theta)$. The $\max_{a'}$ bootstrap becomes the
+target network's max-Q prediction.
+\end{keyinsight}
+
+%% ============================================================
+\section{DeepMind DQN Algorithm (Mnih et al.\ 2015)}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{Deep Q-Learning with Experience Replay (Mnih et al.\ 2015)}
+\label{alg:dqn}
+\KwIn{Replay memory capacity $N$; episodes $M$; episode length $T$; sync rate $C$}
+\KwOut{Trained policy network weights $\theta$}
+\BlankLine
+Initialise replay memory $\mathcal{D}$ with capacity $N$\;
+Initialise action-value network $Q$ with random weights $\theta$\;
+Initialise target network $\hat{Q}$ with weights $\theta^- \leftarrow \theta$\;
+\For{episode $= 1, \ldots, M$}{
+  Initialise state $s_1$\;
+  \For{$t = 1, \ldots, T$}{
+    With prob.\ $\varepsilon$: $a_t \leftarrow \text{random action}$\;
+    Otherwise: $a_t \leftarrow \arg\max_a Q(\phi(s_t), a;\theta)$\;
+    Execute $a_t$, observe reward $r_t$ and next state $s_{t+1}$\;
+    Store transition $(\phi_t, a_t, r_t, \phi_{t+1})$ in $\mathcal{D}$\;
+    Sample random mini-batch $\{(\phi_j, a_j, r_j, \phi_{j+1})\}$ from $\mathcal{D}$\;
+    \For{each sample $j$ in mini-batch}{
+      \lIf{terminal at $j+1$}{$y_j \leftarrow r_j$}
+      \lElse{$y_j \leftarrow r_j + \gamma\max_{a'}\hat{Q}(\phi_{j+1},a';\theta^-)$}
+    }
+    Gradient descent on $\bigl(y_j - Q(\phi_j,a_j;\theta)\bigr)^2$ w.r.t.\ $\theta$\;
+    Every $C$ steps: $\theta^- \leftarrow \theta$ (sync target network)\;
+  }
+}
+\end{algorithm}
+
+\subsection{Algorithm Component Mapping to Code}
+
+\begin{table}[h]
+\centering
+\caption{DQN pseudocode to \texttt{Fl\_DqL.ipynb} code mapping}
+\label{tab:alg-mapping}
+\begin{tabular}{lll}
+\toprule
+\textbf{Pseudocode} & \textbf{Code component} & \textbf{Session} \\
+\midrule
+Replay memory $\mathcal{D}$ & \texttt{ReplayMemory} class & Session~15 \\
+Policy network $Q(\cdot;\theta)$ & \texttt{policy\_dqn} & Session~15 \\
+Target network $\hat{Q}(\cdot;\theta^-)$ & \texttt{target\_dqn} & Session~15 \\
+$y_j$ computation & Q-target loop (if/else) & Session~15 \\
+Gradient descent step & \texttt{optimizer.step()} & Session~16 \\
+Sync every $C$ steps & \texttt{network\_sync\_rate} check & Session~17 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Training Step: Loss Computation + Backpropagation}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Complete DQN training step}]
+current_q = policy_dqn(state_to_dqn_input(state, num_states))
+current_q_list.append(current_q)
+
+target_q = target_dqn(state_to_dqn_input(state, num_states))
+target_q[action] = target
+target_q_list.append(target_q)
+
+loss = self.loss_fn(torch.stack(current_q_list),
+                    torch.stack(target_q_list))
+
+self.optimizer.zero_grad()
+loss.backward()
+self.optimizer.step()
+\end{lstlisting}
+
+%% ============================================================
+\section{The Three PyTorch Training Lines}
+%% ============================================================
+
+Every PyTorch training loop follows the same three-line pattern:
+
+\begin{lstlisting}[language=Python, caption={Universal PyTorch training pattern}]
+optimizer.zero_grad()   # 1. Clear accumulated gradients
+loss.backward()          # 2. Compute gradients via backprop
+optimizer.step()         # 3. Apply Adam update
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\caption{What each training line does}
+\label{tab:pytorch-training}
+\begin{tabular}{lll}
+\toprule
+\textbf{Line} & \textbf{Operation} & \textbf{Why necessary} \\
+\midrule
+\texttt{zero\_grad()} & Clear gradient buffers & PyTorch accumulates gradients by default \\
+\texttt{backward()} & Compute $\partial L/\partial\theta$ & Backpropagation through the network \\
+\texttt{step()} & Update $\theta$ via Adam & Applies the weight update \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item DQN extends Q-learning (eq.~16) by replacing the Q-table with $Q(s,a;\theta)$.
+  \item DeepMind DQN: init $\mathcal{D}$; $\varepsilon$-greedy episodes; store $(s,a,r,s')$;
+        sample mini-batch; compute $y_j$; gradient descent; sync $\theta^- \leftarrow \theta$ every $C$ steps.
+  \item Training: \texttt{loss\_fn(current\_q, target\_q)} $\to$
+        \texttt{zero\_grad()} $\to$ \texttt{backward()} $\to$ \texttt{step()}.
+  \item Session~17 formalises the target network sync rule and derives the full DQN loss.
+\end{itemize}

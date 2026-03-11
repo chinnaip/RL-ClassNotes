@@ -1,0 +1,151 @@
+%% ============================================================
+\section{Which Value Function to Approximate?}
+%% ============================================================
+
+Before implementing DQN, a key design decision: which function should the neural
+network approximate?
+
+\begin{table}[h]
+\centering
+\caption{Value function choices for neural approximation}
+\label{tab:value-fn-choice}
+\begin{tabular}{lll}
+\toprule
+\textbf{Function} & \textbf{Network output} & \textbf{Action selection} \\
+\midrule
+$v(s)$ & Scalar value of state & Needs separate policy \\
+$q(s,a)$ & Q-value for each action & $\arg\max_a Q(s,a;\theta)$ directly \\
+$a(s,a) = Q(s,a) - V(s)$ & Advantage (relative action value) & Requires $V$ as well \\
+\midrule
+\textbf{DQN choice} & $\mathbf{q(s,a)}$ & \textbf{Greedy selection without policy} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+DQN approximates $Q(s,a;\theta)$ because it directly enables greedy action selection:
+$\pi(s) = \arg\max_a Q(s,a;\theta)$. No separate policy network is needed.
+\end{keyinsight}
+
+%% ============================================================
+\section{DQN Gradient Recap: The Unknown Target}
+%% ============================================================
+
+From Session~14, the DQN loss and gradient:
+
+\begin{equation}
+L(\theta) = \mathbb{E}_{s,a}\!\left[q^*(s,a) - Q(s,a;\theta)\right]^2
+\label{eq:dqn-loss}
+\end{equation}
+
+\begin{equation}
+\frac{\partial L}{\partial\theta} = \left[q^*(s,a) - Q(s,a;\theta)\right]\!\left(-\nabla_\theta Q(s,a;\theta)\right)
+\label{eq:dqn-grad}
+\end{equation}
+
+The problem: $\underbrace{q^*(s,a)}_{\text{unknown}}$.
+
+\textbf{Solution:} Replace $q^*$ with the Bellman bootstrap using a \emph{frozen target network}:
+\begin{equation}
+q^*(s,a) \;\approx\; r + \gamma \max_{a'} Q(s',a';\theta^-)
+\label{eq:bellman-approx}
+\end{equation}
+where $\theta^-$ are periodically-frozen copies of the network weights.
+
+%% ============================================================
+\section{PyTorch DQN Model: \texttt{DQN(nn.Module)}}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{DQN} class (\texttt{Fl\_DqL.ipynb})}]
+class DQN(nn.Module):
+    def __init__(self, in_states, h1_nodes, out_actions):
+        super().__init__()
+        self.fc1 = nn.Linear(in_states, h1_nodes)
+        self.out = nn.Linear(h1_nodes, out_actions)
+
+    def forward(self, x):
+        x = F.relu(self.fc1(x))
+        x = self.out(x)
+        return x
+\end{lstlisting}
+
+For CartPole: 4 input states, 64 hidden nodes, 2 output Q-values.
+
+%% ============================================================
+\section{Experience Replay: \texttt{ReplayMemory}}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{ReplayMemory} class}]
+class ReplayMemory():
+    def __init__(self, maxlen):
+        self.memory = deque([], maxlen=maxlen)
+
+    def append(self, transition):
+        self.memory.append(transition)
+
+    def sample(self, sample_size):
+        return random.sample(self.memory, sample_size)
+
+    def __len__(self):
+        return len(self.memory)
+\end{lstlisting}
+
+The replay memory stores tuples $(s, a, r, s', \text{done})$ in a circular buffer.
+Mini-batch sampling breaks temporal correlations that would destabilise gradient descent.
+
+%% ============================================================
+\section{Q-Target Computation with Bellman Bootstrap}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Q-target calculation}]
+for state, action, new_state, reward, terminated in mini_batch:
+    if terminated:
+        target = torch.FloatTensor([reward])
+    else:
+        with torch.no_grad():
+            target = torch.FloatTensor(
+                reward + discount_factor * target_dqn(
+                    state_to_dqn_input(new_state, num_states)
+                ).max()
+            )
+    current_q = policy_dqn(state_to_dqn_input(state, num_states))
+    current_q_list.append(current_q)
+    target_q_list.append(target)
+\end{lstlisting}
+
+\begin{keyinsight}
+The \textbf{target network} (\texttt{target\_dqn}) with frozen weights $\theta^-$
+computes $r + \gamma\max_{a'}Q(s',a';\theta^-)$. Only the
+\textbf{policy network} (\texttt{policy\_dqn}) is updated by gradient descent.
+\end{keyinsight}
+
+%% ============================================================
+\section{Two DQN Innovations}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Two key DQN innovations (Mnih et al.\ 2015)}
+\label{tab:dqn-innovations}
+\begin{tabular}{lll}
+\toprule
+\textbf{Innovation} & \textbf{Problem solved} & \textbf{Implementation} \\
+\midrule
+Experience Replay & Temporal correlation in online gradient descent & \texttt{ReplayMemory} deque \\
+Target Network & Chasing a moving target (training instability) & Frozen $\theta^-$, sync every $C$ steps \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item DQN approximates $Q(s,a;\theta)$ --- enables greedy action selection.
+  \item \texttt{DQN(nn.Module)}: 2-layer net (Linear + ReLU + linear output).
+  \item \texttt{ReplayMemory}: circular buffer; random mini-batch breaks temporal correlation.
+  \item Q-target: $r + \gamma\max_{a'} Q(s',a';\theta^-)$ using frozen target network.
+  \item Session~16 walks through the DeepMind DQN pseudocode and implements
+        \texttt{loss.backward()} + \texttt{optimizer.step()}.
+\end{itemize}

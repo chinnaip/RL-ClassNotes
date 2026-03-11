@@ -1,0 +1,135 @@
+%% ============================================================
+\section{CartPole-v1: Continuous State Space}
+%% ============================================================
+
+CartPole has four \emph{continuous} state variables:
+
+\begin{table}[h]
+\centering
+\caption{CartPole-v1 observation space}
+\label{tab:cartpole-obs}
+\begin{tabular}{clcc}
+\toprule
+\textbf{Index} & \textbf{Observation} & \textbf{Min} & \textbf{Max} \\
+\midrule
+0 & Cart Position & $-4.8$ & $4.8$ \\
+1 & Cart Velocity & $-\infty$ & $+\infty$ \\
+2 & Pole Angle & $-0.418$\,rad & $0.418$\,rad \\
+3 & Pole Angular Velocity & $-\infty$ & $+\infty$ \\
+\midrule
+\multicolumn{2}{l}{Action Space} & \multicolumn{2}{l}{\texttt{Discrete(2)}: push left (0), push right (1)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Episode terminates when: pole angle $> \pm 12^\circ$, cart position $> \pm 2.4$,
+or episode length $> 500$.
+
+%% ============================================================
+\section{Discretisation via \texttt{np.digitize}}
+%% ============================================================
+
+Since tabular Q-learning requires discrete states, each continuous variable is
+mapped to a bin index using \texttt{np.linspace} + \texttt{np.digitize}:
+
+\begin{equation}
+\text{state\_p} = \texttt{np.digitize}(\text{cart\_pos},\; \text{pos\_space}),
+\quad \text{pos\_space} = \texttt{np.linspace}(-2.4, 2.4, 10).
+\label{eq:digitize}
+\end{equation}
+
+%% ============================================================
+\section{5-Dimensional Q-Table}
+%% ============================================================
+
+With 10 bins per variable (giving 11 possible indices each) and 2 actions:
+
+\begin{equation}
+Q\bigl[\text{pos\_bin},\; \text{vel\_bin},\; \text{ang\_bin},\; \text{angvel\_bin},\; a\bigr]
+\in \mathbb{R}^{11 \times 11 \times 11 \times 11 \times 2}.
+\label{eq:qtable-dims}
+\end{equation}
+
+Total entries: $11^4 \times 2 = 29{,}282$---still tractable.
+
+\begin{lstlisting}[language=Python,caption={Q-table initialisation (\texttt{CartPole\_q.ipynb})}]
+ang_vel_space = np.linspace(-4, 4, 10)
+
+q = np.zeros((len(pos_space)+1, len(vel_space)+1,
+              len(ang_space)+1, len(ang_vel_space)+1,
+              env.action_space.n))
+
+learning_rate  = 0.1     # alpha (lower than Taxi's 0.9 -- noisier env)
+discount_factor = 0.99   # gamma (near-undiscounted for long-horizon task)
+epsilon = 1
+epsilon_decay_rate = 0.00001  # much slower decay than Taxi
+\end{lstlisting}
+
+%% ============================================================
+\section{Episode Loop with Discretised State}
+%% ============================================================
+
+\begin{lstlisting}[language=Python,caption={CartPole episode loop}]
+state = env.reset()[0]
+state_p  = np.digitize(state[0], pos_space)
+state_v  = np.digitize(state[1], vel_space)
+state_a  = np.digitize(state[2], ang_space)
+state_av = np.digitize(state[3], ang_vel_space)
+
+while not terminated and rewards < 10000:
+    if is_training and rng.random() < epsilon:
+        action = env.action_space.sample()
+    else:
+        action = np.argmax(q[state_p, state_v, state_a, state_av, :])
+\end{lstlisting}
+
+%% ============================================================
+\section{Training Convergence}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{CartPole training progress}
+\label{tab:cartpole-progress}
+\begin{tabular}{llll}
+\toprule
+\textbf{Stage} & \textbf{Episode} & \textbf{$\varepsilon$} & \textbf{Mean Reward} \\
+\midrule
+Mid-training & $\sim$52\,000 & 0.48 & 80--100 \\
+Near convergence & $\sim$98\,000 & 0.02 & 100.0 \\
+\textbf{Solved} & $\sim$98\,000 & 0.02 & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+CartPole requires $\sim$98\,000 episodes vs.\ a few thousand for Taxi.
+Reasons: (1) finer-grained Q-table ($11^4 \times 2$ vs $500 \times 6$);
+(2) much slower $\varepsilon$ decay (0.00001 vs 0.0001); (3) harder
+exploration problem in a continuous control task.
+\end{keyinsight}
+
+\begin{warning}
+The discretisation approach becomes impractical for higher-dimensional
+state spaces. A $20 \times 20 \times 20 \times 20 \times 2$ table would have
+$3.2\times10^6$ entries; for Atari's $210\times160\times3$ pixel frames,
+the table would be astronomically large. DQN (Sessions~14--17) replaces the
+table with a neural network that generalises across continuous state spaces.
+\end{warning}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item CartPole has 4 continuous state variables---infinite Q-table without
+        discretisation.
+  \item \texttt{np.linspace} creates bin boundaries; \texttt{np.digitize}
+        maps continuous values to integer bin indices.
+  \item 5D Q-table: $11^4 \times 2 \approx 29$K entries, still tractable.
+  \item Hyperparameters: $\alpha = 0.1$, $\gamma = 0.99$, slow $\varepsilon$
+        decay (0.00001).
+  \item Converges to Mean Reward $= 100.0$ after $\sim$98\,000 episodes.
+  \item Session~14 derives DQN theory---replacing the Q-table with a neural
+        network approximation.
+\end{itemize}

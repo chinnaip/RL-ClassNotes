@@ -1,0 +1,129 @@
+%% ============================================================
+\section{Policy Gradient Objective Function}
+%% ============================================================
+
+The policy gradient objective $J(\theta)$ is the expected cumulative (discounted) return:
+
+\begin{equation}
+J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\bigl[R(\tau)\bigr]
+\label{eq:pg-obj-s20}
+\end{equation}
+
+where the return is:
+\begin{equation}
+R(\tau) = r_{t_1} + \gamma r_{t_2} + \gamma^2 r_{t_3} + \ldots
+= \sum_{t=0}^T \gamma^t r_{t+1}
+\label{eq:return-s20}
+\end{equation}
+
+\begin{keyinsight}
+We want to \textbf{maximise} $J(\theta)$: find the policy parameters $\theta$ that
+output the best action probability distribution $\pi_\theta(a|s)$.
+\end{keyinsight}
+
+%% ============================================================
+\section{REINFORCE Algorithm}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{REINFORCE (Monte-Carlo Policy Gradient)}
+\label{alg:reinforce-s20}
+\KwIn{Policy network $\pi_\theta$; learning rate $\alpha$; discount $\gamma$}
+\KwOut{Trained policy parameters $\theta$}
+\BlankLine
+Initialise $\theta$ at random\;
+\For{each episode}{
+  Generate trajectory $\tau = S_1, A_1, R_2, S_2, A_2, R_3, \ldots, S_T$\;
+  \For{$t = 1, 2, \ldots, T$}{
+    Compute discounted return $G_t = \sum_{k=0}^{T-t} \gamma^k r_{t+k}$\;
+    Update: $\theta \leftarrow \theta + \alpha\, \gamma^t G_t\, \nabla_\theta \log\pi_\theta(A_t|S_t)$\;
+  }
+}
+\end{algorithm}
+
+%% ============================================================
+\section{\texttt{Reinforce.ipynb}: PyTorch Implementation}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Discounted return computation}]
+DiscountedReturns = []
+for t in range(len(Rewards)):
+    G = 0.0
+    for k, r in enumerate(Rewards[t:]):
+        G += (gamma**k) * r
+    DiscountedReturns.append(G)
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python, caption={REINFORCE gradient step}]
+for State, Action, G in zip(States, Actions, DiscountedReturns):
+    probs = nn(State)
+    dist = torch.distributions.Categorical(probs=probs)
+    log_prob = dist.log_prob(Action)
+
+    loss = -log_prob * G   # negative: ascent via descent
+
+    optim.zero_grad()
+    loss.backward()
+    optim.step()
+\end{lstlisting}
+
+\begin{keyinsight}
+\texttt{-log\_prob * G}: the \textbf{negative} sign converts gradient \emph{ascent}
+into gradient \emph{descent} (what PyTorch minimises).
+\end{keyinsight}
+
+%% ============================================================
+\section{Actor-Critic Introduction}
+%% ============================================================
+
+REINFORCE has high variance because it uses the full MC return $G_t$.
+Actor-Critic mitigates this with a \emph{value network} (critic) as a baseline.
+
+\begin{table}[h]
+\centering
+\caption{REINFORCE vs Actor-Critic}
+\label{tab:reinforce-vs-ac}
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & \textbf{REINFORCE} & \textbf{Actor-Critic} \\
+\midrule
+Return signal & Raw $G_t$ (full episode) & Advantage $A = G_t - V(s_t)$ \\
+Baseline & None & Value network $V_w(s)$ \\
+Update timing & End of episode & Online (every step) \\
+Variance & High & Lower \\
+Networks & 1 (policy) & 2 (policy + value) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{TRPO and PPO: Trust Region Methods}
+%% ============================================================
+
+TRPO maximises the importance-weighted advantage subject to a KL constraint:
+\begin{equation}
+\max_\theta \mathbb{E}\!\left[
+  \frac{\pi_\theta(a|s)}{\pi_{\theta_\text{old}}(a|s)} A_{\pi_\text{old}}(s,a)\right]
+\quad \text{s.t.} \quad
+\mathbb{E}_s\!\left[KL\bigl[\pi_{\theta_\text{old}}\,\|\,\pi_\theta\bigr]\right] \leq \delta
+\label{eq:trpo-obj}
+\end{equation}
+
+PPO introduces the per-step probability ratio:
+\begin{equation}
+r_t(\theta) = \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_\text{old}}(a_t|s_t)}
+\label{eq:ppo-ratio}
+\end{equation}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Policy gradient: $J(\theta) = \mathbb{E}_{\tau\sim\pi_\theta}[R(\tau)]$.
+  \item REINFORCE: compute $G_t = \sum_k \gamma^k r_{t+k}$; update
+        $\theta \leftarrow \theta + \alpha G_t \nabla\log\pi_\theta(A_t|S_t)$.
+  \item PyTorch: \texttt{loss = -log\_prob * G} $\to$ \texttt{backward()} $\to$ \texttt{step()}.
+  \item Actor-Critic: advantage $A = G_t - V(s_t)$ reduces variance.
+  \item PPO: probability ratio $r_t(\theta) = \pi_\theta/\pi_{\theta_\text{old}}$; clipped objective (Session~23).
+\end{itemize}

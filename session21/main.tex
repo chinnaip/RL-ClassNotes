@@ -1,0 +1,109 @@
+%% ============================================================
+\section{Actor-Critic: A Hybrid of Policy Gradient and Value-Based RL}
+%% ============================================================
+
+Actor-Critic combines the two main RL paradigms:
+\begin{itemize}
+  \item \textbf{Actor} (policy network $\pi_\theta(a|s)$): selects actions; updated
+        by gradient ascent in the direction suggested by the Critic.
+  \item \textbf{Critic} (value network $V_w(s)$): evaluates action quality;
+        trained by minimising TD error.
+\end{itemize}
+
+\begin{keyinsight}
+Learning the value function \emph{in addition} to the policy allows the Critic to
+provide a lower-variance signal than the raw Monte Carlo return $G_t$.
+\end{keyinsight}
+
+%% ============================================================
+\section{Actor-Critic 6-Step Algorithm}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{Advantage Actor-Critic (A2C)}
+\label{alg:a2c}
+\KwIn{Actor $\pi_\theta$, Critic $V_w$; learning rates $\alpha_\theta, \alpha_w$; discount $\gamma$}
+\KwOut{Trained actor $\theta$ and critic $w$}
+\BlankLine
+Initialise actor $\pi(a|s)$ and critic $V(s)$ at random\;
+\For{each episode}{
+  \For{$t = 1, 2, \ldots, T$}{
+    \textbf{Step 1}: Sample reward $r_t = R(s_t, a_t)$ and next state $s' \sim P(s'|s_t,a_t)$\;
+    \textbf{Step 2}: Sample next action $a' \sim \pi_\theta(a'|s')$\;
+    \textbf{Step 3}: Compute TD target: $V_t = r_t + \gamma V_w(s')$\;
+    \textbf{Step 4}: TD error: $\delta_t = r_t + \gamma V_w(s') - V_w(s_t)$\;
+    \textbf{Step 5}: Update Critic: $w \leftarrow w + \alpha_w\, \delta_t\, \nabla_w V_w(s_t)$\;
+    \textbf{Step 6}: Update Actor: $\theta \leftarrow \theta + \alpha_\theta\, \delta_t\, \nabla_\theta \log\pi_\theta(a_t|s_t)$\;
+  }
+}
+\end{algorithm}
+
+%% ============================================================
+\section{Advantage Function}
+%% ============================================================
+
+\begin{equation}
+A(s,a) = G_t - V(s_t) = \underbrace{G_t}_{\text{actual return}} - \underbrace{V(s_t)}_{\text{expected return}}
+\label{eq:advantage-s21}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Advantage function interpretation}
+\label{tab:advantage}
+\begin{tabular}{lll}
+\toprule
+\textbf{Advantage} & \textbf{Meaning} & \textbf{Effect on Actor} \\
+\midrule
+$A > 0$ & Action was better than expected & Increase $\log\pi_\theta(a|s)$ \\
+$A = 0$ & Action was exactly as expected & No change \\
+$A < 0$ & Action was worse than expected & Decrease $\log\pi_\theta(a|s)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Actor and Critic loss functions:}
+\begin{align}
+L_v &= \bigl(V_t - G_t\bigr)^2 \quad \text{(Critic MSE loss)} \label{eq:critic-loss} \\
+L_a &= -\log\pi(a|s)\, A(s,a) \quad \text{(Actor weighted log-prob loss)} \label{eq:actor-loss}
+\end{align}
+
+%% ============================================================
+\section{\texttt{Actor\_Critic.ipynb}: \texttt{finish\_episode()} Function}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{finish\_episode()} training step}]
+def finish_episode():
+    R = 0
+    saved_actions = model.saved_actions
+    policy_losses = []
+    value_losses = []
+    returns = []
+
+    for r in model.rewards[::-1]:
+        R = r + gamma * R
+        returns.insert(0, R)
+    returns = torch.tensor(returns)
+
+    for (log_prob, value), R in zip(saved_actions, returns):
+        advantage = R - value.item()
+        policy_losses.append(-log_prob * advantage)
+        value_losses.append(F.mse_loss(value, torch.tensor([R])))
+
+    loss = torch.stack(policy_losses).sum() + torch.stack(value_losses).sum()
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+\end{lstlisting}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Actor-Critic: \textbf{Actor} = $\pi_\theta$; \textbf{Critic} = $V_w$. Two networks.
+  \item Advantage: $A(s,a) = G_t - V(s_t)$. Positive: increase log-prob; negative: decrease.
+  \item Critic loss: $L_v = (V_t - G_t)^2$; Actor loss: $L_a = -\log\pi \cdot A$.
+  \item \texttt{finish\_episode()}: backward returns; advantage; single \texttt{loss.backward()}.
+  \item Session~22 derives GAE --- the key ingredient of PPO.
+\end{itemize}

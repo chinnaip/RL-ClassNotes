@@ -1,0 +1,59 @@
+%% ============================================================
+\section{Iterative Policy Evaluation Formula}
+%% ============================================================
+
+\begin{equation}
+\label{eq:ipe}
+v_{k+1}(s) = \sum_a \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)
+  \bigl[r + \gamma\, v_k(s')\bigr].
+\end{equation}
+
+%% ============================================================
+\section{Frozen Lake: Two Policies Compared}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Greedy policy definition}]
+go_get_pi = lambda s: {
+    0: RIGHT, 1: RIGHT, 2: DOWN,  3: LEFT,
+    4: DOWN,  5: LEFT,  6: DOWN,  7: LEFT,
+    8: RIGHT, 9: RIGHT, 10: DOWN, 11: LEFT,
+    12: LEFT, 13: RIGHT, 14: RIGHT, 15: LEFT,
+}[s]
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\caption{Policy evaluation results on Frozen Lake}
+\label{tab:policy-compare}
+\begin{tabular}{lccl}
+\toprule
+\textbf{Policy} & \textbf{Iterations} & \textbf{Success rate} & \textbf{$\gamma$} \\
+\midrule
+Go-get-it (greedy) & 116  & 5.6\%  & 1.0 \\
+Careful+            & 548  & 53.7\% & 0.99 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+The careful policy needs $\gamma = 0.99$: longer paths must still be rewarded,
+so near-undiscounted setting ensures avoiding holes is preferred.
+\end{keyinsight}
+
+The Q-function allows principled improvement:
+\begin{equation}
+Q^\pi(s, a) = \sum_{s'} P(s' \mid s, a)\bigl[R(s, a, s') + \gamma\, V^\pi(s')\bigr],
+\end{equation}
+\begin{equation}
+\pi'(s) = \arg\max_a Q^\pi(s, a).
+\end{equation}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Greedy policy ($\gamma=1.0$): 5.6\% success; Careful+ ($\gamma=0.99$): 53.7\%.
+  \item Q-function: $\pi'(s) = \arg\max_a Q^\pi(s,a)$ always improves policy.
+  \item Session~7 formalises policy improvement and implements policy iteration.
+\end{itemize}

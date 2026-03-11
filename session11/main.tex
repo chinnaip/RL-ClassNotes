@@ -1,0 +1,88 @@
+%% ============================================================
+\section{From Value Function to Q-Function TD Updates}
+%% ============================================================
+
+Q-learning and SARSA apply TD(0) to the Q-function $Q(s,a)$, enabling
+direct policy control without a separate evaluation step.
+
+%% ============================================================
+\section{Q-Learning (Off-Policy TD Control)}
+%% ============================================================
+
+\begin{equation}
+\boxed{
+Q^{\text{new}}(s_k, a_k) = Q^{\text{old}}(s_k, a_k)
+  + \alpha\bigl(r_k + \gamma \max_{a'} Q^{\text{old}}(s_{k+1}, a')
+  - Q^{\text{old}}(s_k, a_k)\bigr)
+}
+\tag{16}
+\label{eq:q-learning}
+\end{equation}
+
+\begin{keyinsight}
+Q-learning uses $\max_{a'} Q(s',a')$---the greedy best action in the next state,
+regardless of what the exploration policy would actually choose.
+This makes Q-learning \textbf{off-policy}.
+\end{keyinsight}
+
+%% ============================================================
+\section{SARSA (On-Policy TD Control)}
+%% ============================================================
+
+\begin{equation}
+\boxed{
+Q^{\text{new}}(s_k, a_k) = Q^{\text{old}}(s_k, a_k)
+  + \alpha\bigl(r_k + \gamma\, Q^{\text{old}}(s_{k+1}, a_{k+1})
+  - Q^{\text{old}}(s_k, a_k)\bigr)
+}
+\tag{17}
+\label{eq:sarsa}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Q-learning vs SARSA}
+\label{tab:ql-vs-sarsa}
+\begin{tabular}{lll}
+\toprule
+\textbf{Algorithm} & \textbf{Bootstrap target} & \textbf{Policy type} \\
+\midrule
+Q-learning & $\max_{a'} Q(s',a')$ & Off-policy (learns $Q^*$) \\
+SARSA & $Q(s', a_{k+1})$ where $a_{k+1} \sim \pi_\varepsilon$ & On-policy (learns $Q^{\pi_\varepsilon}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Python Implementation: Q-Learning on Frozen Lake}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Q-learning training loop}]
+for i in range(episodes):
+    state = env.reset()[0]
+    while not terminated and not truncated:
+        if is_training and rng.random() < epsilon:
+            action = env.action_space.sample()  # explore
+        else:
+            action = np.argmax(q[state, :])     # exploit
+        new_state, reward, terminated, truncated, _ = env.step(action)
+        if is_training:
+            q[state, action] += learning_rate * (
+                reward + discount_factor * np.max(q[new_state, :])
+                - q[state, action]
+            )
+        state = new_state
+    epsilon = max(epsilon * epsilon_decay_rate, 0)
+\end{lstlisting}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Q-learning (eq.~16): off-policy, converges to $Q^*$ directly.
+  \item SARSA (eq.~17): on-policy, converges to $Q^{\pi_\varepsilon}$.
+  \item $\varepsilon$-greedy: start $\varepsilon=1$, decay to 0.
+  \item Q-table: $|S| \times |A|$ NumPy array.
+  \item Session~12 extends to Taxi-v3 (500 states) and previews DQN.
+\end{itemize}

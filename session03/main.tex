@@ -1,0 +1,231 @@
+%% ============================================================
+\section{The Bandit Walk: Simplest MDP}
+%% ============================================================
+
+The \textbf{Bandit Walk (BW)} is a 3-state MDP used to introduce state
+transitions and terminal states.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+    node distance=3cm,
+    state/.style={draw, circle, minimum size=1.1cm, thick},
+    >={Stealth}
+  ]
+  \node[state, fill=red!20]    (H) {$0$};
+  \node[state, fill=yellow!20, right of=H] (S) {$1$};
+  \node[state, fill=green!20, right of=S]  (G) {$2$};
+
+  \node[below=0.2cm of H, font=\small] {Hole};
+  \node[below=0.2cm of S, font=\small] {Start};
+  \node[below=0.2cm of G, font=\small] {Goal};
+
+  \draw[->, bend left=25] (S) to node[above]{\small Left, $p=1$} (H);
+  \draw[->, bend left=25] (S) to node[above]{\small Right, $p=1$} (G);
+  \draw[->] (H) to [loop left]  node[left]{\small $1.0$} (H);
+  \draw[->] (G) to [loop right] node[right]{\small $1.0$} (G);
+\end{tikzpicture}
+\caption{Bandit Walk (BW) state-transition diagram. States 0 and 2 are
+absorbing terminal states (self-loop with $p=1.0$).}
+\label{fig:bw}
+\end{figure}
+
+\begin{keyinsight}
+Terminal states self-loop with probability 1.0 so that the MDP remains
+mathematically well-defined after an episode ends. This is the standard
+convention in Gymnasium/OpenAI Gym environments.
+\end{keyinsight}
+
+%% ============================================================
+\section{Richer Environments}
+%% ============================================================
+
+\subsection{CartPole and Lunar Lander}
+
+\begin{table}[h]
+\centering
+\caption{State and action specifications for classic Gymnasium environments}
+\label{tab:envs}
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+\textbf{Environment} & \textbf{State (observation)} & \textbf{Actions} & \textbf{Reward} \\
+\midrule
+Cart Pole & 4-element vector: position, velocity, pole angle, angular velocity & 2: push left, push right & $+1$ per step; terminates at $\pm2.4$\,m or $\pm0.21$\,rad \\
+Lunar Lander & 8-element vector: position (x,y), velocity, angle, angular velocity, two leg contacts & 4: no-op, fire main/left/right engine & $+100$ landing, $-100$ crash, $+10$ per leg contact \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Frozen Lake 4$\times$4}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.95]
+  \draw[step=1cm, gray!50] (0,0) grid (4,4);
+  \node[font=\small\bfseries] at (0.5,3.5) {S};
+  \foreach \x/\y in {1/2, 3/2, 3/1, 0/1} {
+    \fill[red!35] (\x,\y) rectangle ++(1,1);
+    \node[font=\small\bfseries] at (\x+0.5,\y+0.5) {H};
+  }
+  \fill[green!35] (3,0) rectangle (4,1);
+  \node[font=\small\bfseries] at (3.5,0.5) {G};
+  \foreach \i in {0,...,3} {
+    \foreach \j in {0,...,3} {
+      \pgfmathsetmacro\id{int(\i + (3-\j)*4)}
+      \node[font=\tiny,gray!70] at (\i+0.2,\j+0.75) {\id};
+    }
+  }
+\end{tikzpicture}
+\caption{Frozen Lake $4\times4$. States 5, 7, 11, 12 are holes. State 15 is
+the goal. The surface is slippery: each action succeeds with probability
+$\approx\frac{1}{3}$.}
+\label{fig:frozen-lake}
+\end{figure}
+
+The Frozen Lake transition model (from \texttt{env.P}) takes the form:
+\[
+P[s][a] = [(p_1, s'_1, r_1, \text{done}_1),\; (p_2, s'_2, r_2, \text{done}_2),\; \ldots]
+\]
+where each tuple is $(\text{probability}, \text{next state}, \text{reward},
+\text{terminal flag})$.
+
+%% ============================================================
+\section{The Markov Property}
+%% ============================================================
+
+\begin{theorem}[Markov Property]
+\label{thm:markov}
+\begin{equation}
+\label{eq:markov}
+P(S_{t+1} \mid S_t, A_t) = P(S_{t+1} \mid S_t, A_t, S_{t-1}, A_{t-1}, \ldots)
+\end{equation}
+The next state depends only on the current state and action, not on the full
+history of interactions.
+\end{theorem}
+
+\begin{warning}
+If the state representation does not fully capture the relevant history, the
+Markov assumption is violated and standard RL algorithms break down. Careful
+state design is essential---especially in partially observable settings (POMDPs).
+\end{warning}
+
+%% ============================================================
+\section{Discounted Return}
+%% ============================================================
+
+\begin{definition}[Discounted Return]
+\label{def:return}
+\begin{equation}
+\label{eq:return}
+G_t = R_{t+1} + \gamma R_{t+2} + \gamma^2 R_{t+3} + \cdots
+    = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}
+\end{equation}
+\end{definition}
+
+The \textbf{recursive form} is the key identity behind the Bellman equation:
+\begin{equation}
+\label{eq:return-recursive}
+G_t = R_{t+1} + \gamma G_{t+1}.
+\end{equation}
+
+\begin{example}[title=Numerical example]
+Trajectory: $R_t = 0,\; R_{t+1} = 0,\; R_{t+2} = 0,\; R_{t+3} = 1$,
+$\gamma = 0.9$:
+\[
+G_t = 0 + 0.9 \times 0 + 0.9^2 \times 0 + 0.9^3 \times 1 = 0.729.
+\]
+\end{example}
+
+\begin{table}[h]
+\centering
+\caption{Effect of discount factor $\gamma$ on agent behaviour}
+\label{tab:gamma}
+\begin{tabular}{lll}
+\toprule
+$\gamma$ & Behaviour & Horizon \\
+\midrule
+$0$ & Only immediate reward matters & Myopic \\
+$0.9$--$0.99$ & Balance near- and long-term & Practical default \\
+$1$ & All future rewards equally weighted & Problematic for infinite horizons \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Stochastic Transitions: Frozen Lake Reward Diagram}
+%% ============================================================
+
+From state 14 (adjacent to the goal at state 15) with any action, the
+slippery surface produces three equally-likely outcomes:
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=2.2cm, >={Stealth}]
+  \node[draw,circle,minimum size=0.9cm] (14) {14};
+  \node[draw,circle,minimum size=0.9cm,above right of=14] (10) {10};
+  \node[draw,circle,minimum size=0.9cm,right=2.5cm of 14]  (15) {15};
+  \node[draw,circle,minimum size=0.9cm,below right of=14] (13) {13};
+
+  \draw[->] (14) -- node[above left,font=\small]{$0.33$} (10);
+  \draw[->] (14) -- node[above,font=\small]{$0.33$}      (15);
+  \draw[->] (14) -- node[below left,font=\small]{$0.33$} (13);
+
+  \node[right=0.1cm of 15, font=\small, green!60!black] {$r = +1$ (Goal)};
+  \node[above right=0.1cm of 10, font=\small] {$r = 0$};
+  \node[below right=0.1cm of 13, font=\small] {$r = 0$};
+\end{tikzpicture}
+\caption{Stochastic transitions from state 14. Only landing on state 15
+gives reward $+1$; all others give $0$.}
+\label{fig:state14}
+\end{figure}
+
+The full reward function is $R(s, a, s')$---it depends on the \emph{landing}
+state, not just the current state.
+
+%% ============================================================
+\section{Stochastic Bandit Walk Transition Table}
+%% ============================================================
+
+The Stochastic Bandit Walk (BSW) makes $P(s'\mid s,a)$ explicit:
+
+\begin{table}[h]
+\centering
+\caption{BSW transition table (stochastic variant)}
+\label{tab:bsw}
+\begin{tabular}{lllll}
+\toprule
+\textbf{State} & \textbf{Action} & \textbf{Next state} & \textbf{Probability} & \textbf{Reward} \\
+\midrule
+0 (Hole)  & Left  & 0 & 1.0 & 0 \\
+1 (Start) & Left  & 0 & 0.8 & 0 \\
+1 (Start) & Left  & 2 & 0.2 & 0 \\
+1 (Start) & Right & 2 & 0.8 & $+1$ \\
+1 (Start) & Right & 0 & 0.2 & 0 \\
+2 (Goal)  & Left  & 2 & 1.0 & 0 \\
+2 (Goal)  & Right & 2 & 1.0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+A model-based agent uses this table directly (policy evaluation, value
+iteration). A model-free agent must \emph{estimate} these probabilities from
+sampled experience---motivating Q-learning and DQN in Sessions~11+.
+\end{keyinsight}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item The \textbf{Bandit Walk} illustrates absorbing terminal states.
+  \item \textbf{CartPole} (continuous 4D state) and \textbf{Lunar Lander}
+        (8D state) show that state/action spaces are environment-specific.
+  \item \textbf{Frozen Lake}: 16 states, stochastic ($\frac{1}{3}$ success);
+        the primary coding environment for Sessions~5--16.
+  \item \textbf{Markov property}: $P(S_{t+1}\mid S_t, A_t)$ equals the full
+        history conditional---state must encode all relevant information.
+  \item \textbf{Discounted return}: $G_t = \sum_k \gamma^k R_{t+k+1}$,
+        recursive form $G_t = R_{t+1} + \gamma G_{t+1}$.
+  \item Session~4 will derive iterative policy evaluation on a chain MDP.
+\end{itemize}

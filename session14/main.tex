@@ -1,0 +1,170 @@
+%% ============================================================
+\section{State-to-Values Neural Network Architecture}
+%% ============================================================
+
+DQN replaces the tabular Q-table with a neural network that maps a state directly to
+Q-values for all actions simultaneously:
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.5cm,
+    neuron/.style={draw, circle, minimum size=0.65cm, font=\tiny},
+    lbl/.style={font=\small}
+  ]
+  % Input layer
+  \node[neuron] (s1) {$s_1$};
+  \node[neuron, below=0.3cm of s1] (s2) {$s_2$};
+  \node[neuron, below=0.3cm of s2] (s3) {$s_3$};
+  \node[neuron, below=0.3cm of s3] (s4) {$s_4$};
+  % Hidden layer
+  \node[neuron, right=2.2cm of s1] (h1) {$h_1$};
+  \node[neuron, below=0.3cm of h1] (h2) {$h_2$};
+  \node[neuron, below=0.3cm of h2] (h3) {$h_3$};
+  \node[neuron, below=0.3cm of h3] (h4) {$h_4$};
+  % Output layer
+  \node[neuron, right=2.2cm of h2] (q0) {\tiny$Q(s,a_0)$};
+  \node[neuron, right=2.2cm of h3] (q1) {\tiny$Q(s,a_1)$};
+  % Edges
+  \foreach \i in {s1,s2,s3,s4} \foreach \j in {h1,h2,h3,h4} \draw[->,gray!60] (\i) -- (\j);
+  \foreach \i in {h1,h2,h3,h4} \foreach \j in {q0,q1} \draw[->] (\i) -- (\j);
+  % Labels
+  \node[lbl, above=0.3cm of s1] {State Input};
+  \node[lbl, above=0.3cm of h1] {Hidden (ReLU)};
+  \node[lbl, above=0.3cm of q0] {Q-values};
+\end{tikzpicture}
+\caption{DQN architecture: state vector $s=(s_1,s_2,s_3,s_4)$ maps to one Q-value per action
+in a single forward pass. For CartPole: 4 inputs, 2 outputs.}
+\label{fig:dqn-arch}
+\end{figure}
+
+\begin{keyinsight}
+All actions are evaluated in a \emph{single forward pass} --- far more efficient than
+calling the network once per action. For Atari, the input layer is replaced by a CNN
+that processes raw pixel frames.
+\end{keyinsight}
+
+%% ============================================================
+\section{The Ideal DQN Loss: ``Show Me The Math''}
+%% ============================================================
+
+The ideal objective minimises the squared error between the network's Q-prediction and
+the true optimal Q-function $q^*(s,a)$:
+
+\begin{equation}
+L_i(\theta_i) = \mathbb{E}_{s,a}\!\left[\bigl(q_i(s,a) - Q(s,a;\,\theta_i)\bigr)^2\right]
+\label{eq:dqn-loss-ideal}
+\end{equation}
+
+where $q_i(s,a)$ is the \emph{target} (what we want the network to predict) and
+$Q(s,a;\theta_i)$ is the \emph{current} network output.
+
+\begin{warning}
+The fundamental difficulty: $q^*(s,a)$ is \textbf{unknown}. If we knew the optimal
+Q-function, we would not need RL. This circular dependency is the central challenge
+DQN must solve.
+\end{warning}
+
+%% ============================================================
+\section{Bellman Optimality: $V^* = \max_a Q^*$}
+%% ============================================================
+
+The connection between the optimal value function and the optimal Q-function:
+
+\begin{align}
+V(s) &= \sum_a \pi(a|s)\, Q(s,a) \qquad \text{(stochastic policy)} \label{eq:v-q-general} \\
+V^*(s) &= \max_a Q^*(s,a) \qquad \text{(optimal policy)} \label{eq:v-q-optimal}
+\end{align}
+
+The Q-function Bellman equation expands as:
+\begin{equation}
+Q(s,a) = \sum_{s'} P(s'\mid s,a)\bigl[r + \gamma V(s')\bigr]
+\label{eq:q-bellman}
+\end{equation}
+
+Substituting \eqref{eq:v-q-optimal} into \eqref{eq:q-bellman} gives the optimal Q-update:
+\begin{equation}
+Q_*(s,a) := Q_*(s,a) + \alpha\!\left[r + \max_{a'} Q_*(s',a') - Q_*(s,a)\right]
+\label{eq:q-star-update}
+\end{equation}
+
+\begin{keyinsight}
+Equation~\eqref{eq:v-q-optimal} justifies using $\max_{a'} Q(s',a')$ as the bootstrap
+target in Q-learning: it is the best estimate of $V^*(s')$ available at each step.
+\end{keyinsight}
+
+%% ============================================================
+\section{Full Q* Update with Transition Probabilities}
+%% ============================================================
+
+The model-free formulation replaces the explicit sum over $s'$ with a single sample:
+
+\begin{equation}
+Q_*(s,a) = \sum_{s'} P(s'\mid s,a)\!\left[r + \alpha\!\left(\max_{a'} Q_*(s',a') - Q_*(s,a)\right)\right]
+\label{eq:q-star-full}
+\end{equation}
+
+In model-free Q-learning, $P(s'|s,a)$ is \emph{never explicitly computed} --- the
+environment provides a single sample $(s,a,r,s')$, which serves as a Monte Carlo
+estimate of the expectation.
+
+%% ============================================================
+\section{DQN Gradient Derivation: The ``Unknown'' Problem}
+%% ============================================================
+
+The loss gradient with respect to network weights $\theta$:
+
+\begin{equation}
+\frac{\partial L}{\partial \theta} = \left[q^*(s,a) - Q(s,a;\theta)\right]\!\left(-\nabla_\theta Q(s,a;\theta)\right)
+\label{eq:dqn-gradient}
+\end{equation}
+
+The problem: computing this gradient requires $q^*(s,a)$:
+
+\begin{equation}
+\underbrace{q^*(s,a)}_{\textbf{unknown}}
+\label{eq:unknown}
+\end{equation}
+
+The weight update rule is:
+\begin{equation}
+\theta^{(t+1)} := \theta^{(t)} - \frac{\partial}{\partial\theta}\,\text{MSE}
+\label{eq:weight-update}
+\end{equation}
+
+%% ============================================================
+\section{DQN vs Tabular Q-Learning: Key Differences}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Tabular Q-learning vs Deep Q-Network}
+\label{tab:qlearn-vs-dqn}
+\begin{tabular}{lll}
+\toprule
+\textbf{Aspect} & \textbf{Tabular Q-learning} & \textbf{DQN} \\
+\midrule
+Q-value storage & Table $Q[s,a]$ & Neural network $Q(s,a;\theta)$ \\
+State space & Discrete, small & Continuous or high-dimensional \\
+Update rule & $Q[s,a] \leftarrow Q[s,a] + \alpha[\ldots]$ & Backprop on MSE loss \\
+Convergence & Guaranteed (tabular MDP) & Approximate (requires target net) \\
+Environments & Frozen Lake, Taxi & CartPole, Atari, continuous \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item DQN architecture: state $\to$ hidden layers (ReLU) $\to$ Q-values per action;
+        one forward pass evaluates all actions simultaneously.
+  \item Ideal loss: $L_i(\theta_i) = E_{s,a}[(q_i(s,a) - Q(s,a;\theta_i))^2]$.
+  \item Bellman optimality: $V^*(s) = \max_a Q^*(s,a)$ --- justifies the Q-learning
+        $\max_{a'}$ bootstrap target.
+  \item DQN gradient $\partial L/\partial\theta$ requires $q^*(s,a)$, which is
+        \emph{unknown} --- the core challenge.
+  \item Session~15 resolves the ``unknown target'' by substituting the Bellman
+        bootstrap $r + \gamma\max_{a'} Q(s',a';\theta^-)$ with frozen weights
+        $\theta^-$ (target network).
+\end{itemize}

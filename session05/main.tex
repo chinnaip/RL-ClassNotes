@@ -1,0 +1,68 @@
+%% ============================================================
+\section{From Theory to Code}
+%% ============================================================
+
+Session~5 translates the Bellman iterative update into working Python using the
+\textbf{Random Walk} environment---a 7-state chain with 50\%/50\% transitions.
+
+\begin{align}
+V_{k+1}(s) &= \sum_a \pi(a \mid s) \sum_{s'} P(s' \mid s, a)
+  \Bigl[r + \gamma\, V_k(s')\Bigr],
+\label{eq:bellman-sweep}
+\end{align}
+iterated until $\max_s |V_{k+1}(s) - V_k(s)| < \theta$.
+
+%% ============================================================
+\section{Python Implementation}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Policy evaluation function (\texttt{Simple\_Policy\_Evaluation.ipynb})}]
+def policy_evaluation(pi, P, gamma=1.0, theta=1e-10):
+    prev_V = np.zeros(len(P))
+    while True:
+        V = np.zeros(len(P))
+        for s in range(len(P)):
+            for prob, next_state, reward, done in P[s][pi(s)]:
+                V[s] += prob * (reward + gamma * prev_V[next_state] * (not done))
+        if np.max(np.abs(prev_V - V)) < theta:
+            break
+        prev_V = V.copy()
+    return V
+\end{lstlisting}
+
+\begin{keyinsight}
+\texttt{not done} zeros out the bootstrap $V(s')$ for terminal states.
+\texttt{theta=1e-10} stops when values have converged to essentially their true values.
+\end{keyinsight}
+
+%% ============================================================
+\section{Empirical Results}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{State-value function for the Random Walk under uniform random policy}
+\label{tab:rw-values}
+\begin{tabular}{lcccccc}
+\toprule
+State & 1 & 2 & 3 & 4 & 5 & \\
+\midrule
+$V^\pi(s)$ & 0.16667 & 0.33333 & 0.50000 & 0.66667 & 0.83333 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On Frozen Lake, policy evaluation converges after \textbf{414 iterations} under
+a random policy.
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item \texttt{policy\_evaluation(pi, P, gamma, theta)} implements the Bellman iterative sweep.
+  \item Random Walk values form a linear gradient: $[0.167, 0.333, 0.5, 0.667, 0.833]$.
+  \item Manual derivation: $V(5) = 0.5$ (one sweep), $V(4) = 0.25$ (two sweeps).
+  \item Frozen Lake requires 414 iterations---motivating policy improvement.
+  \item Session~6 compares greedy (5.6\%) vs careful (53.7\%) policies.
+\end{itemize}

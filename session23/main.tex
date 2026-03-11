@@ -1,0 +1,113 @@
+%% ============================================================
+\section{REINFORCE Gradient: Recap}
+%% ============================================================
+
+\begin{equation}
+\nabla_\theta U(\theta) \approx \frac{1}{N}\sum_{i=1}^{N}
+\nabla_\theta \log P(\tau^{(i)};\theta)\, R(\tau^{(i)})
+\label{eq:reinforce-recap-s23}
+\end{equation}
+
+The gradient changes \emph{probabilities of observed actions}, not the actions themselves.
+
+%% ============================================================
+\section{Importance Sampling: Off-Policy Gradient}
+%% ============================================================
+
+Importance sampling enables reusing old data by sampling from $\pi_{\theta_\text{old}}$:
+
+\begin{equation}
+\tilde{U}(\theta) = \mathbb{E}_{\tau\sim\pi_{\theta_\text{old}}}\!\left[
+\frac{P(\tau;\theta)}{P(\tau;\theta_\text{old})}\, R(\tau)\right]
+\label{eq:surrogate-loss}
+\end{equation}
+
+\begin{keyinsight}
+The surrogate loss $\tilde{U}(\theta)$ supports \emph{multiple gradient steps}
+on the same batch. This is the key PPO advantage: collect data once with $\pi_{\theta_\text{old}}$,
+then take $K$ gradient steps.
+\end{keyinsight}
+
+%% ============================================================
+\section{Probability Ratio}
+%% ============================================================
+
+The full trajectory ratio decomposes into per-step ratios:
+\begin{equation}
+r_t(\theta) = \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_\text{old}}(a_t|s_t)}
+\label{eq:ppo-ratio-s23}
+\end{equation}
+
+The unclipped surrogate objective with advantage weighting:
+\begin{equation}
+L^{CPI}(\theta) = \mathbb{E}_t\!\left[r_t(\theta)\, \hat{A}_t\right]
+\label{eq:cpi}
+\end{equation}
+
+%% ============================================================
+\section{TRPO: Trust Region Constraint}
+%% ============================================================
+
+\begin{equation}
+\max_\theta \; \mathbb{E}\!\left[
+\frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_\text{old}}(a_t|s_t)}\, A(s_t,a_t)\right]
+\quad\text{s.t.}\quad
+\mathbb{E}_s\!\left[KL\bigl[\pi_{\theta_\text{old}}(\cdot|s)\;\|\;\pi_\theta(\cdot|s)\bigr]\right] \leq \delta
+\label{eq:trpo-s23}
+\end{equation}
+
+%% ============================================================
+\section{PPO: Clipped Surrogate Objective}
+%% ============================================================
+
+\begin{equation}
+L^{CLIP}(\theta) = \mathbb{E}_t\!\left[
+\min\bigl(r_t(\theta)\, \hat{A}_t,\;
+\text{clip}(r_t(\theta),\, 1-\varepsilon,\, 1+\varepsilon)\, \hat{A}_t\bigr)\right]
+\label{eq:ppo-clip}
+\end{equation}
+
+The clip enforces $r_t \in [1-\varepsilon, 1+\varepsilon]$ (typically $\varepsilon=0.2$):
+if the ratio moves outside this interval, the gradient is zeroed, preventing large updates.
+
+%% ============================================================
+\section{Full PPO Actor-Critic Objective}
+%% ============================================================
+
+\begin{equation}
+\boxed{
+L^{CLIP+VF+S}_t(\theta) = \mathbb{E}_t\!\left[L^{CLIP}_t(\theta)
+  - c_1\, L^{VF}_t(\theta)
+  + c_2\, S[\pi_\theta](s_t)\right]
+}
+\label{eq:ppo-full}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{PPO full objective: three components}
+\label{tab:ppo-full}
+\begin{tabular}{lll}
+\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Role} \\
+\midrule
+$L^{CLIP}$ & $\mathbb{E}_t[\min(r_t\hat{A}_t,\text{clip}(r_t)\hat{A}_t)]$ & Policy loss (maximise) \\
+$L^{VF}$ & $(V_\theta(s_t) - V_t^{\text{targ}})^2$ & Value loss (minimise) \\
+$S[\pi_\theta]$ & Entropy of $\pi_\theta(\cdot|s_t)$ & Entropy bonus (exploration) \\
+$c_1, c_2$ & Scalar coefficients & Hyperparameters \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Importance sampling surrogate: $\tilde{U} = \mathbb{E}[P(\tau;\theta)/P(\tau;\theta_\text{old})R(\tau)]$.
+  \item Probability ratio: $r_t(\theta) = \pi_\theta/\pi_{\theta_\text{old}}$.
+  \item TRPO: $\max \mathbb{E}[r_t A_t]$ s.t.\ $\mathbb{E}[KL] \leq \delta$.
+  \item PPO clipped: $L^{CLIP} = \mathbb{E}_t[\min(r_t\hat{A}_t, \text{clip}(r_t,1-\varepsilon,1+\varepsilon)\hat{A}_t)]$.
+  \item Full PPO: $L^{CLIP} - c_1 L^{VF} + c_2 S[\pi_\theta]$.
+  \item Session~24 applies PPO to LLM fine-tuning (RLHF) using \texttt{trl}.
+\end{itemize}

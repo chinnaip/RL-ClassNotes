@@ -1,0 +1,81 @@
+%% ============================================================
+\section{RL and Language Models: A Motivating Connection}
+%% ============================================================
+
+Language models generate text token by token as a Markov chain:
+\begin{equation}
+P(x_n \mid x_0, \ldots, x_{n-1}) = P(x_n \mid x_{n-1}) \cdots P(x_1 \mid x_0).
+\label{eq:lm-markov}
+\end{equation}
+
+\begin{keyinsight}
+RLHF is model-free RL: token generation = policy, sentence = trajectory,
+human preference score = reward. TD learning makes this efficient.
+\end{keyinsight}
+
+%% ============================================================
+\section{TD(0) Derivation}
+%% ============================================================
+
+\begin{equation}
+\boxed{
+V^{\text{new}}(s_k) = V^{\text{old}}(s_k)
+  + \alpha\bigl(r_k + \gamma\, V^{\text{old}}(s_{k+1}) - V^{\text{old}}(s_k)\bigr)
+}
+\tag{11}
+\label{eq:td0}
+\end{equation}
+
+\begin{keyinsight}
+Equation~\eqref{eq:td0} is the \emph{fundamental update rule} of all TD algorithms.
+Q-learning (eq.~16) and SARSA (eq.~17) are direct extensions to the Q-function.
+\end{keyinsight}
+
+%% ============================================================
+\section{On-Policy vs Off-Policy}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{On-policy (SARSA) vs off-policy (Q-learning)}
+\label{tab:on-vs-off}
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & \textbf{SARSA} & \textbf{Q-learning} \\
+\midrule
+Next-action in target & $Q(s', a')$ where $a' \sim \pi$ & $\max_{a'} Q(s', a')$ \\
+Learns value of & Current exploratory policy & Optimal policy directly \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Empirical Results: TD(0) on Random Walk}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{TD(0) estimates vs true values after convergence}
+\label{tab:td-results}
+\begin{tabular}{lccccc}
+\toprule
+State & 1 & 2 & 3 & 4 & 5 \\
+\midrule
+True $V$ & 0.167 & 0.333 & 0.500 & 0.667 & 0.833 \\
+TD(0) estimate & 0.162 & 0.322 & 0.488 & 0.665 & 0.837 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+RMSE: $\mathbf{0.0068}$.
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item TD(0) eq.~11: $V^{\text{new}}(s) = V^{\text{old}}(s) + \alpha(r + \gamma V^{\text{old}}(s') - V^{\text{old}}(s))$.
+  \item TD error $\delta_t$ is the fundamental signal in all TD algorithms.
+  \item RMSE $= 0.0068$ vs true values on Random Walk.
+  \item Session~11 extends TD to the Q-function: Q-learning and SARSA.
+\end{itemize}

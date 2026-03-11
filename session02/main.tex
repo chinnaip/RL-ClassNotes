@@ -1,0 +1,225 @@
+%% ============================================================
+\section{MDP Recap: Gridworld Instantiation}
+%% ============================================================
+
+Session~2 grounds every concept in the \textbf{$3\times4$ Gridworld} MDP. The
+environment contains:
+\begin{itemize}
+  \item 12 states (grid cells), start at bottom-left,
+  \item 4 actions: up, down, left, right,
+  \item Reward $+1$ at the goal cell, $-1$ at the hole cell, $0$ elsewhere,
+  \item Discount factor $\gamma$.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  \draw[step=1cm, gray!50] (0,0) grid (4,3);
+  % Goal cell (top-right)
+  \fill[green!35] (3,2) rectangle (4,3);
+  \node at (3.5,2.5) {$+1$};
+  % Hole cell
+  \fill[red!35] (3,1) rectangle (4,2);
+  \node at (3.5,1.5) {$-1$};
+  % Wall cell
+  \fill[gray!55] (1,1) rectangle (2,2);
+  \node at (1.5,1.5) {\small Wall};
+  % Start
+  \node[font=\small\bfseries] at (0.5,0.5) {Start};
+\end{tikzpicture}
+\caption{The $3\times4$ Gridworld MDP. Goal (+1), Hole ($-1$), Wall (blocked), Start.}
+\label{fig:gridworld}
+\end{figure}
+
+The objective is:
+\begin{equation}
+\label{eq:objective}
+\max_\pi \E\!\left[\sum_{t=0}^{H} \gamma^t R(S_t, A_t, S_{t+1}) \;\middle|\; \pi \right].
+\end{equation}
+
+%% ============================================================
+\section{Value Function}
+%% ============================================================
+
+\begin{definition}[State-Value Function]
+\label{def:value}
+The \textbf{value function} $V^\pi(s)$ is the expected sum of discounted rewards
+when starting from state $s$ and following policy $\pi$:
+\begin{equation}
+\label{eq:value}
+V^\pi(s) = \E_\pi\!\left[\sum_{t=0}^{H} \gamma^t R(S_t, A_t, S_{t+1})
+  \;\middle|\; S_0 = s\right].
+\end{equation}
+\end{definition}
+
+\begin{keyinsight}
+The superscript $\pi$ is critical: the value function is \emph{conditioned on
+the policy}. Different policies yield different value estimates for every state.
+The optimal policy satisfies $\pi^* = \arg\max_\pi V^\pi(s_0)$.
+\end{keyinsight}
+
+\subsection{Policy Definition}
+
+A \textbf{policy} $\pi$ maps each state to an action or a distribution:
+\begin{align}
+\pi &: \Scal \to \Acal \quad \text{(deterministic)}, \label{eq:det-policy}\\
+\pi &: \Scal \to \Delta(\Acal) \quad \text{(stochastic)}. \label{eq:stoch-policy}
+\end{align}
+
+\begin{example}[title=Three Policies on Gridworld]
+Three coloured paths through the gridworld represent three policies:
+\begin{itemize}
+  \item \textbf{Red:} Start $\to$ right $\to$ right $\to$ up $\to$ Goal (+1)
+  \item \textbf{Yellow:} Start $\to$ up $\to$ right $\to$ right $\to$ Goal (+1)
+  \item \textbf{Blue:} Start $\to$ up $\to$ up $\to$ right $\to$ Hole ($-1$)
+\end{itemize}
+Under $\gamma=1$: Red and Yellow both achieve $V^\pi(\text{Start}) = 1$;
+Blue achieves $V^\pi(\text{Start}) = -1$.
+\end{example}
+
+\subsection{Worked Calculation of $V^\pi$}
+
+For the red policy with $\gamma = 1$ (no discounting), all intermediate rewards
+are $0$ and the final reward is $+1$:
+\begin{equation}
+\label{eq:vpi-calc}
+V^{\text{red}}(\text{Start}) = \gamma^0 \cdot 0 + \gamma^1 \cdot 0 + \gamma^2 \cdot 0
+  + \gamma^3 \cdot 1 = 1.
+\end{equation}
+
+For a state further along the path (e.g., one step from the goal):
+\begin{equation}
+V^{\text{red}}(\text{second-to-last cell}) = 0 + 1 = 1.
+\end{equation}
+
+\begin{keyinsight}
+Under $\gamma = 1$, all states on the path to the goal have the same value $= 1$.
+With $\gamma < 1$, states further from the goal have \emph{lower} value,
+encoding the preference for near-term reward.
+\end{keyinsight}
+
+%% ============================================================
+\section{Q-Function (Action-Value Function)}
+%% ============================================================
+
+\begin{definition}[Action-Value Function]
+\label{def:qfunction}
+The \textbf{Q-function} $Q^\pi(s,a)$ is the expected discounted return when
+starting in state $s$, \emph{committing to action $a$}, and then following
+$\pi$ thereafter:
+\begin{equation}
+\label{eq:qfunction}
+Q^\pi(s, a) = \E_\pi\!\left[\sum_{t=0}^{H} \gamma^t R(S_t, A_t, S_{t+1})
+  \;\middle|\; S_0 = s,\; A_0 = a\right].
+\end{equation}
+\end{definition}
+
+\begin{table}[h]
+\centering
+\caption{Comparison of $V^\pi(s)$ and $Q^\pi(s,a)$}
+\label{tab:v-vs-q}
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & $V^\pi(s)$ & $Q^\pi(s,a)$ \\
+\midrule
+Conditions on & state $s$ only & state $s$ \textbf{and} first action $a$ \\
+Follows policy & from step $0$ & from step $1$ onward \\
+Use & evaluate a state & evaluate a specific action at a state \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fundamental relationship between $V^\pi$ and $Q^\pi$ is:
+\begin{equation}
+\label{eq:v-from-q}
+V^\pi(s) = \sum_{a \in \Acal} \pi(a \mid s)\; Q^\pi(s, a).
+\end{equation}
+
+%% ============================================================
+\section{The Bellman Equation}
+%% ============================================================
+
+\begin{theorem}[Bellman Equation for $V^\pi$]
+\label{thm:bellman}
+The value function satisfies the recursive decomposition:
+\begin{equation}
+\label{eq:bellman}
+V^\pi(s) = \sum_{a} \pi(a \mid s) \sum_{s'} P(s' \mid s, a)
+  \Bigl[R(s, a, s') + \gamma\, V^\pi(s')\Bigr].
+\end{equation}
+\end{theorem}
+
+The \textbf{Bellman optimality equation} replaces the policy average with a max:
+\begin{equation}
+\label{eq:bellman-opt}
+V^*(s) = \max_a \sum_{s'} P(s' \mid s, a)
+  \Bigl[R(s, a, s') + \gamma\, V^*(s')\Bigr].
+\end{equation}
+
+\begin{keyinsight}
+The recursive structure is what makes RL tractable: instead of summing over
+entire trajectories, we look one step ahead and \emph{bootstrap} from the next
+state's value. This is the foundation of every algorithm from policy evaluation
+to DQN.
+\end{keyinsight}
+
+%% ============================================================
+\section{Value Iteration vs.\ Policy Iteration}
+%% ============================================================
+
+Both methods are \emph{model-based} (require $P(s'\mid s,a)$) and converge to
+$V^*$ and $\pi^*$.
+
+\begin{table}[h]
+\centering
+\caption{Value Iteration vs.\ Policy Iteration}
+\label{tab:vi-vs-pi}
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & \textbf{Value Iteration} & \textbf{Policy Iteration} \\
+\midrule
+Update rule & $V(s) \leftarrow \max_a [\cdots]$ & Alternate evaluation + improvement \\
+Policy maintenance & Not needed until convergence & Maintained throughout \\
+Iterations to $V^*$ & Potentially many sweeps & Fewer iterations, each costlier \\
+Result & $V^*$, then extract $\pi^*$ & $\pi^*$ directly \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{algorithm}[H]
+\caption{Value Iteration}
+\label{alg:value-iteration}
+\KwIn{MDP $(S, A, P, R, \gamma)$, threshold $\theta$}
+\KwOut{Optimal value function $V^*$, optimal policy $\pi^*$}
+\BlankLine
+Initialise $V(s) \leftarrow 0$ for all $s$\;
+\Repeat{$\max_s |V_{\text{new}}(s) - V(s)| < \theta$}{
+  \For{each state $s \in \Scal$}{
+    $V_{\text{new}}(s) \leftarrow \max_a \sum_{s'} P(s' \mid s,a)[R(s,a,s') + \gamma V(s')]$\;
+  }
+  $V \leftarrow V_{\text{new}}$\;
+}
+$\pi^*(s) \leftarrow \arg\max_a \sum_{s'} P(s'\mid s,a)[R(s,a,s') + \gamma V(s')]$\;
+\Return{$V, \pi^*$}\;
+\end{algorithm}
+
+\begin{warning}
+Both Value Iteration and Policy Iteration are \textbf{model-based}: they require
+the transition function $P(s'\mid s,a)$. In most real problems this model is
+unknown. Sessions~9+ introduce model-free methods (Monte Carlo, TD learning,
+Q-learning) that learn from experience without knowing $P$.
+\end{warning}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item $V^\pi(s)$ = expected discounted return from state $s$ under policy $\pi$.
+  \item $Q^\pi(s,a)$ = expected discounted return committing to $a$ then
+        following $\pi$; related by $V^\pi(s) = \sum_a \pi(a\mid s) Q^\pi(s,a)$.
+  \item \textbf{Bellman equation}: $V^\pi(s) = \sum_a \pi\sum_{s'} P[R+\gamma V^\pi(s')]$.
+  \item Two classical DP solutions: Value Iteration ($\max_a$) and Policy
+        Iteration (evaluate $+$ improve alternately).
+  \item Both are model-based; Session~3+ motivates model-free methods.
+\end{itemize}

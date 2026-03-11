@@ -1,0 +1,107 @@
+%% ============================================================
+\section{Advantage Function: A Spectrum of Estimators}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Advantage estimators: bias-variance spectrum}
+\label{tab:advantage-spectrum}
+\begin{tabular}{lll}
+\toprule
+\textbf{Estimator $\theta_k$} & \textbf{Bias} & \textbf{Variance} \\
+\midrule
+$\sum_t^T r_t$ (total reward) & Low & High \\
+$Q^{\pi_k}(s_t,a_t)$ (Q-function) & Low & High \\
+$A^{\pi_k}(s_t,a_t) = Q - V$ (advantage) & Low & Reduced \\
+$r_t + V^{\pi_k}(s_{t+1}) - V^{\pi_k}(s_t)$ (TD residual) & Higher & Low \\
+$\hat{A}^n(s_t,a_t)$ ($n$-step return) & Intermediate & Intermediate \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{TD Residuals and GAE}
+%% ============================================================
+
+The one-step TD residual:
+\begin{equation}
+\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)
+\label{eq:td-residual}
+\end{equation}
+
+The advantage function by definition:
+\begin{equation}
+A^*(s,a) = Q^*(s,a) - V^*(s)
+\label{eq:advantage-def}
+\end{equation}
+
+\textbf{GAE Formula} --- exponentially-weighted sum of TD residuals:
+\begin{equation}
+\hat{A}_t^{GAE(\gamma,\lambda)} = \sum_{l=0}^{\infty} (\gamma\lambda)^l\, \delta_{t+l}
+\label{eq:gae}
+\end{equation}
+
+%% ============================================================
+\section{\texttt{GAE.ipynb}: \texttt{compute\_gae()} Implementation}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{compute\_gae()} (\texttt{GAE.ipynb})}]
+def compute_gae(next_value, rewards, masks, values, gamma=0.99, tau=0.95):
+    values = values + [next_value]
+    returns = []
+    gae = 0
+    for step in reversed(range(len(rewards))):
+        delta = rewards[step] + gamma * values[step + 1] * masks[step] - values[step]
+        gae = delta + gamma * tau * masks[step] * gae
+        returns.insert(0, gae + values[step])
+    return returns
+\end{lstlisting}
+
+\begin{keyinsight}
+Key variables:
+\begin{itemize}
+  \item \texttt{masks[step]}: 1 for non-terminal, 0 for terminal.
+  \item \texttt{tau} ($= \lambda = 0.95$): GAE mixing parameter.
+  \item \texttt{delta}: TD residual $\delta_t = r_t + \gamma V(s_{t+1})\cdot\text{mask} - V(s_t)$.
+  \item \texttt{gae}: accumulated $\hat{A}_t = \delta_t + \gamma\lambda\cdot\text{mask}\cdot\hat{A}_{t+1}$.
+\end{itemize}
+\end{keyinsight}
+
+%% ============================================================
+\section{GAE Unrolled}
+%% ============================================================
+
+\begin{align}
+\hat{A}_t &= \delta_t + \gamma\lambda\, \hat{A}_{t+1} \nonumber \\
+           &= \sum_{l=0}^\infty (\gamma\lambda)^l\, \delta_{t+l}
+\label{eq:gae-unrolled}
+\end{align}
+
+\begin{table}[h]
+\centering
+\caption{GAE in the algorithm hierarchy}
+\label{tab:gae-hierarchy}
+\begin{tabular}{lll}
+\toprule
+\textbf{Algorithm} & \textbf{Advantage estimate} & \textbf{Notes} \\
+\midrule
+REINFORCE & $G_t$ (MC return) & $\lambda=1$, high variance \\
+A2C & $\delta_t = r+\gamma V(s')-V(s)$ & $\lambda=0$, TD(0) residual \\
+GAE-Actor-Critic & $\hat{A}_t^{GAE}$ & $\lambda \in (0,1)$, balanced \\
+PPO & $\hat{A}_t^{GAE(\gamma=0.99,\lambda=0.95)}$ & Industry standard \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item TD residual: $\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)$.
+  \item GAE: $\hat{A}_t^{GAE(\gamma,\lambda)} = \sum_l (\gamma\lambda)^l \delta_{t+l}$.
+  \item $\lambda=0$: TD(0) (low var, high bias); $\lambda=1$: MC (high var, low bias);
+        $\lambda=0.95$: PPO default.
+  \item \texttt{compute\_gae()}: backward loop: \texttt{gae = delta + gamma*tau*mask*gae}.
+  \item GAE is the advantage estimator inside PPO --- Session~23 derives the full clipped objective.
+\end{itemize}

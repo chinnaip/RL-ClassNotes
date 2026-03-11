@@ -1,0 +1,81 @@
+%% ============================================================
+\section{The Model-Free Setting}
+%% ============================================================
+
+In model-free RL, the agent collects \textbf{experience tuples}:
+\begin{equation}
+\text{Experience} = \{s_t,\; a_t,\; R_t,\; s_{t+1}\}.
+\label{eq:experience}
+\end{equation}
+
+\begin{keyinsight}
+Model-based methods used $P(s'\mid s,a)$ directly. Model-free methods learn
+$V^\pi$ or $Q^\pi$ purely from sampled experience.
+\end{keyinsight}
+
+%% ============================================================
+\section{Monte Carlo Methods}
+%% ============================================================
+
+\begin{definition}[Monte Carlo Return]
+For a complete episode, the discounted return is:
+\begin{equation}
+R_E = \sum_k \gamma^k r_k.
+\label{eq:mc-return}
+\end{equation}
+\end{definition}
+
+\begin{align}
+V^{\text{new}}(s_k) &= V^{\text{old}}(s_k) + \frac{1}{n}\bigl(R_E - V^{\text{old}}(s_k)\bigr),
+\label{eq:mc-v-update}\\
+Q^{\text{new}}(s_k, a_k) &= Q^{\text{old}}(s_k, a_k)
+  + \frac{1}{n}\bigl(R_E - Q^{\text{old}}(s_k, a_k)\bigr).
+\label{eq:mc-q-update}
+\end{align}
+
+%% ============================================================
+\section{Temporal-Difference (TD) Learning}
+%% ============================================================
+
+\begin{definition}[TD(0) Update]
+\begin{equation}
+V^{\text{new}}(s_k) = V^{\text{old}}(s_k)
+  + \alpha\bigl(r_k + \gamma\, V^{\text{old}}(s_{k+1}) - V^{\text{old}}(s_k)\bigr).
+\label{eq:td0}
+\end{equation}
+\end{definition}
+
+The \textbf{TD error} $\delta_t = r_k + \gamma V^{\text{old}}(s_{k+1}) - V^{\text{old}}(s_k)$
+drives every TD-based algorithm from Q-learning to DQN.
+
+%% ============================================================
+\section{MC vs TD: Side-by-Side Comparison}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Monte Carlo vs Temporal-Difference Learning}
+\label{tab:mc-vs-td}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Property} & \textbf{Monte Carlo} & \textbf{TD(0)} \\
+\midrule
+Update trigger & End of complete episode & After every single step \\
+Target & $R_E = \sum_k \gamma^k r_k$ & $r + \gamma V(s')$ (bootstrapped) \\
+Bias & Zero bias & Small bias \\
+Variance & High & Lower \\
+Requires terminal & Yes & No (online updates) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item MC: run complete episode, compute $R_E$, update all visited states.
+  \item TD(0): $V^{\text{new}}(s) = V^{\text{old}}(s) + \alpha(r + \gamma V^{\text{old}}(s') - V^{\text{old}}(s))$.
+  \item TD error $\delta_t = r + \gamma V(s') - V(s)$ is fundamental to all TD algorithms.
+  \item Session~10 implements TD(0) and applies it to the Random Walk.
+\end{itemize}

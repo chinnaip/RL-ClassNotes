@@ -1,0 +1,151 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amsthm,amssymb,mathtools}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage[most]{tcolorbox}
+\usepackage{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage[margin=1in]{geometry}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{etoolbox}
+
+%% Math shorthand macros
+\newcommand{\Scal}{\mathcal{S}}
+\newcommand{\Acal}{\mathcal{A}}
+\newcommand{\Pcal}{\mathcal{P}}
+\newcommand{\Rcal}{\mathcal{R}}
+\newcommand{\Ocal}{\mathcal{O}}
+\newcommand{\E}{\mathbb{E}}
+
+%% Fix fancyhdr headheight warning
+\setlength{\headheight}{14pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{RL Live Sessions}
+\lhead{Reinforcement Learning --- Dr.\ Dibyajyoti Guha}
+\cfoot{\thepage}
+
+\lstset{basicstyle=\ttfamily\small,frame=single,breaklines=true,showstringspaces=false}
+\newtcolorbox{keyinsight}[1][]{colback=blue!5!white,colframe=blue!75!black,fonttitle=\bfseries,title=Key Insight,#1}
+\newtcolorbox{example}[1][]{colback=green!5!white,colframe=green!75!black,fonttitle=\bfseries,title=Example,#1}
+\newtcolorbox{warning}[1][]{colback=red!5!white,colframe=red!75!black,fonttitle=\bfseries,title=Warning,#1}
+\newtcolorbox{definition}[1][Definition]{colback=purple!5!white,colframe=purple!75!black,fonttitle=\bfseries,title=#1}
+\newtcolorbox{theorem}[1][Theorem]{colback=cyan!5!white,colframe=cyan!75!black,fonttitle=\bfseries,title=#1}
+
+\title{\textbf{Reinforcement Learning Live Sessions}\\
+\large Complete Course Notes (Sessions 1--24)\\[0.5em]
+Dr.\ Dibyajyoti Guha}
+\date{}
+\author{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Foundations: MDP, Bellman \& Dynamic Programming}
+%% -----------------------------------------------------------
+
+\input{session01/main}
+\clearpage
+
+\input{session02/main}
+\clearpage
+
+\input{session03/main}
+\clearpage
+
+\input{session04/main}
+\clearpage
+
+\input{session05/main}
+\clearpage
+
+\input{session06/main}
+\clearpage
+
+\input{session07/main}
+\clearpage
+
+\input{session08/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Model-Free RL: MC, TD \& Eligibility Traces}
+%% -----------------------------------------------------------
+
+\input{session09/main}
+\clearpage
+
+\input{session10/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Q-Learning \& Tabular Control}
+%% -----------------------------------------------------------
+
+\input{session11/main}
+\clearpage
+
+\input{session12/main}
+\clearpage
+
+\input{session13/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Deep Q-Networks (DQN)}
+%% -----------------------------------------------------------
+
+\input{session14/main}
+\clearpage
+
+\input{session15/main}
+\clearpage
+
+\input{session16/main}
+\clearpage
+
+\input{session17/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Policy Gradient Methods}
+%% -----------------------------------------------------------
+
+\input{session18/main}
+\clearpage
+
+\input{session19/main}
+\clearpage
+
+\input{session20/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{Actor-Critic, GAE \& PPO}
+%% -----------------------------------------------------------
+
+\input{session21/main}
+\clearpage
+
+\input{session22/main}
+\clearpage
+
+\input{session23/main}
+\clearpage
+
+%% -----------------------------------------------------------
+\part{RL for Large Language Models (RLHF)}
+%% -----------------------------------------------------------
+
+\input{session24/main}
+
+\end{document}

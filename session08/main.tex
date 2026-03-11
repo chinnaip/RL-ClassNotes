@@ -1,0 +1,103 @@
+%% ============================================================
+\section{From Policy Iteration to Value Iteration}
+%% ============================================================
+
+\textbf{Value Iteration (VI)} collapses policy evaluation and improvement into
+a single Bellman optimality update:
+
+\begin{table}[h]
+\centering
+\caption{Comparison: Policy Evaluation vs Value Iteration}
+\label{tab:pe-vs-vi}
+\begin{tabular}{ll}
+\toprule
+\textbf{Method} & \textbf{Update rule} \\
+\midrule
+Policy Evaluation &
+  $V_{k+1}(s) = \sum_a \pi(a\mid s) \sum_{s'} P[r + \gamma V_k(s')]$ \\
+Value Iteration &
+  $V_{k+1}(s) = \max_a \sum_{s'} P[r + \gamma V_k(s')]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+$V^*(s) = \max_a Q(s, a)$. Value iteration directly iterates toward $V^*$
+without maintaining a policy throughout.
+\end{keyinsight}
+
+%% ============================================================
+\section{Value Iteration Algorithm}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{Value Iteration}
+\label{alg:vi}
+\KwIn{MDP $(S, A, P, R, \gamma)$, threshold $\theta$}
+\KwOut{$V^*$ and $\pi^*$}
+\BlankLine
+$V(s) \leftarrow 0$ for all $s$\;
+\Repeat{$\max_s |V(s) - \max_a Q(s,a)| < \theta$}{
+  \For{each $s \in \mathcal{S}$, each $a \in \mathcal{A}$}{
+    $Q[s][a] \leftarrow \sum_{s'} P(s'\mid s,a)[R(s,a,s') + \gamma V(s')]$\;
+  }
+  $V(s) \leftarrow \max_a Q[s][a]$ for all $s$\;
+}
+$\pi^*(s) \leftarrow \arg\max_a Q[s][a]$ for all $s$\;
+\Return{$V, \pi^*$}\;
+\end{algorithm}
+
+%% ============================================================
+\section{Python Implementation}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{value\_iteration} function}]
+def value_iteration(P, gamma=1.0, theta=1e-10):
+    V = np.zeros(len(P), dtype=np.float64)
+    while True:
+        Q = np.zeros((len(P), len(P[0])), dtype=np.float64)
+        for s in range(len(P)):
+            for a in range(len(P[s])):
+                for prob, next_state, reward, done in P[s][a]:
+                    Q[s][a] += prob * (reward + gamma * V[next_state] * (not done))
+        if np.max(np.abs(V - np.max(Q, axis=1))) < theta:
+            break
+        V = np.max(Q, axis=1)
+    pi = lambda s: {s: a for s, a in enumerate(np.argmax(Q, axis=1))}[s]
+    return V, pi
+\end{lstlisting}
+
+%% ============================================================
+\section{Policy Iteration vs Value Iteration}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Policy Iteration vs Value Iteration comparison}
+\label{tab:pi-vs-vi}
+\begin{tabular}{lll}
+\toprule
+\textbf{Aspect} & \textbf{Policy Iteration} & \textbf{Value Iteration} \\
+\midrule
+Policy maintenance & Throughout & Only at end \\
+Iterations to $V^*$ & Fewer (each more expensive) & More (each cheaper) \\
+Update rule & $\sum_a \pi(a\mid s) \sum_{s'} P[\cdots]$ & $\max_a \sum_{s'} P[\cdots]$ \\
+Result & $\pi^*$ directly & $V^*$, then extract $\pi^*$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{warning}
+Both VI and PI require $P(s'\mid s,a)$. In most real problems this model is
+unknown. Sessions~9+ introduce model-free methods: MC, TD, Q-learning, DQN.
+\end{warning}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Value iteration: $V_{k+1}(s) = \max_a \sum_{s'} P[r+\gamma V_k(s')]$.
+  \item Policy extracted at convergence: $\pi^*(s) = \arg\max_a Q^*$.
+  \item Both VI and PI require $P$; model-free methods begin in Session~9.
+\end{itemize}

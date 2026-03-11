@@ -1,0 +1,100 @@
+%% ============================================================
+\section{The Policy Improvement Problem}
+%% ============================================================
+
+\begin{definition}[Q-function from $V^\pi$]
+\label{def:q-from-v}
+\begin{equation}
+Q(s, a) = \sum_{s'} P(s' \mid s, a)\bigl[r(s, a, s') + \gamma\, V(s')\bigr].
+\label{eq:q-from-v}
+\end{equation}
+\end{definition}
+
+%% ============================================================
+\section{Policy Improvement Theorem}
+%% ============================================================
+
+\begin{theorem}[Policy Improvement]
+\label{thm:policy-improvement}
+Let $\pi'(s) = \arg\max_a Q^\pi(s, a)$. Then $V^{\pi'}(s) \geq V^\pi(s)$ for all $s$.
+\end{theorem}
+
+\begin{equation}
+\pi'(s) = \arg\max_a \sum_{s'} P(s' \mid s, a)
+  \bigl[r(s, a, s') + \gamma\, V^\pi(s')\bigr].
+\label{eq:policy-improvement}
+\end{equation}
+
+\begin{keyinsight}
+Acting greedily w.r.t.\ $Q^\pi$ is guaranteed to produce a policy at least as
+good as $\pi$. The only case when $\pi' = \pi$ is when $\pi$ is already optimal.
+\end{keyinsight}
+
+%% ============================================================
+\section{Policy Iteration Algorithm}
+%% ============================================================
+
+\begin{algorithm}[H]
+\caption{Policy Iteration}
+\label{alg:policy-iteration}
+\KwIn{MDP $(S, A, P, R, \gamma)$, threshold $\theta$}
+\KwOut{Optimal policy $\pi^*$ and value function $V^*$}
+\BlankLine
+Initialise $\pi$ arbitrarily\;
+\Repeat{policy is stable}{
+  Run iterative policy evaluation to convergence: compute $V^\pi$\;
+  \For{each state $s$}{
+    $\pi'(s) \leftarrow \arg\max_a \sum_{s'} P(s'\mid s,a)[R(s,a,s') + \gamma V^\pi(s')]$\;
+  }
+  \If{$\pi' = \pi$ for all $s$}{ \Return{$V^\pi, \pi$}\; }
+  $\pi \leftarrow \pi'$\;
+}
+\end{algorithm}
+
+%% ============================================================
+\section{Empirical Results: Optimal Policy on Frozen Lake}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Optimal policy state-value function on Frozen Lake ($\gamma = 0.90$)}
+\label{tab:optimal-values}
+\begin{tabular}{cccc}
+\toprule
+\multicolumn{4}{c}{\textbf{State-value grid}} \\
+\midrule
+0.362 & 0.409 & 0.410 & 0.406 \\
+0.359 & --- (H) & 0.358 & --- (H) \\
+0.552 & 0.604 & 0.633 & --- (H) \\
+--- (H) & 0.742 & 0.803 & --- (G) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.8cm,
+    box/.style={draw, rectangle, rounded corners, minimum width=3.2cm, minimum height=0.8cm, thick},
+    >={Stealth}]
+  \node[box, fill=blue!10] (policy) {Policy $\pi$};
+  \node[box, fill=orange!10, right=3cm of policy] (Qfn) {Q-function $Q^\pi(s,a)$};
+  \node[box, fill=green!10, below=2cm of Qfn] (newpi) {Greedy $\pi' = \arg\max_a Q^\pi$};
+  \draw[->, thick] (policy) -- node[above]{\small Evaluate} (Qfn);
+  \draw[->, thick] (Qfn) -- node[right]{\small Improve} (newpi);
+  \draw[->, thick] (newpi.west) -- +(-2.5cm,0) |- node[below,pos=0.25]{\small Repeat} (policy.south);
+\end{tikzpicture}
+\caption{Policy iteration cycle: evaluate $\to$ compute Q $\to$ improve greedily $\to$ repeat.}
+\label{fig:pi-cycle}
+\end{figure}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item $Q(s,a) = \sum_{s'} P[r + \gamma V(s')]$.
+  \item Policy improvement: $\pi'(s) = \arg\max_a Q^\pi(s,a)$ always weakly improves.
+  \item Policy iteration alternates evaluation and improvement; converges in finite MDPs.
+  \item Optimal policy on Frozen Lake ($\gamma=0.90$): $V(14) = 0.803$.
+  \item Session~8 derives value iteration---single-pass algorithm combining both steps.
+\end{itemize}

@@ -1,0 +1,113 @@
+%% ============================================================
+\section{The Taxi-v3 Environment}
+%% ============================================================
+
+Taxi-v3 is a $5\times5$ grid environment where a taxi must:
+\begin{enumerate}
+  \item Navigate to a passenger location.
+  \item Pick up the passenger.
+  \item Navigate to the destination.
+  \item Drop off the passenger.
+\end{enumerate}
+
+\subsection{State Space Decomposition}
+
+The state is a 4-tuple $(x_{\text{taxi}}, y_{\text{taxi}}, p_{\text{loc}},
+d_{\text{dest}})$:
+
+\begin{table}[h]
+\centering
+\caption{Taxi-v3 state space components}
+\label{tab:taxi-state}
+\begin{tabular}{lll}
+\toprule
+\textbf{Component} & \textbf{Values} & \textbf{Count} \\
+\midrule
+$x_{\text{taxi}}$ & 0--4 (column) & 5 \\
+$y_{\text{taxi}}$ & 0--4 (row) & 5 \\
+$p_{\text{loc}}$ & 0--3 (map locations) + 4 (in taxi) & 5 \\
+$d_{\text{dest}}$ & 0--3 (4 destinations) & 4 \\
+\midrule
+\textbf{Total} & $5\times5\times5\times4$ & \textbf{500} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{equation}
+|S| = 5 \times 5 \times 5 \times 4 = 500 \text{ states}, \quad
+|A| = 6 \text{ (left, right, up, down, pick up, drop off)}.
+\label{eq:taxi-size}
+\end{equation}
+
+Q-table dimensions: $500 \times 6$.
+
+%% ============================================================
+\section{Q-Learning Update on Taxi}
+%% ============================================================
+
+The Q-learning update (equation 16 from Session~11) applies unchanged:
+\begin{equation}
+Q(s, a) \leftarrow Q_{\text{old}}(s, a)
+  + \alpha\bigl[r + \gamma \max_{a'} Q_{\text{old}}(s', a') - Q_{\text{old}}(s, a)\bigr].
+\label{eq:ql-taxi}
+\end{equation}
+
+The only difference from Frozen Lake: the state index is now a flattened
+4-tuple rather than a single grid cell.
+
+\begin{keyinsight}
+The Q-learning algorithm is \emph{environment-agnostic}. The same code works
+for Frozen Lake (16 states), Taxi (500 states), and Cartpole---only the
+environment object and Q-table dimensions change.
+\end{keyinsight}
+
+%% ============================================================
+\section{Function Approximation: Motivation for DQN}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Scalability of tabular Q-learning}
+\label{tab:scalability}
+\begin{tabular}{llll}
+\toprule
+\textbf{Environment} & \textbf{State space} & \textbf{Q-table size} & \textbf{Tractable?} \\
+\midrule
+Frozen Lake & 16 discrete & $16 \times 4 = 64$ & Yes \\
+Taxi-v3 & 500 discrete & $500 \times 6 = 3000$ & Yes \\
+CartPole & $\mathbb{R}^4$ (continuous) & $\infty$ & \textbf{No} \\
+Atari (pixels) & $210\times160\times3$ frames & $\infty$ & \textbf{No} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For continuous or high-dimensional state spaces, we approximate:
+\begin{equation}
+Q(s, a) \approx f(s, a;\, W), \quad
+W \leftarrow W - \eta\, \nabla_W J,
+\label{eq:fn-approx}
+\end{equation}
+where $J = \frac{1}{2}(\text{TD target} - Q(s,a;W))^2$ is the squared TD error
+and $W$ are neural network weights. This is \textbf{Deep Q-Network (DQN)},
+derived in Sessions~14--17.
+
+\begin{warning}
+The loss $J = E[(r + \gamma \max_{a'} Q(s',a';W^-) - Q(s,a;W))^2]$ requires a
+\textbf{target network} $W^-$ (frozen weights) to stabilise training. Without
+it, the target itself changes every step, causing instability.
+\end{warning}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Taxi-v3: $|S| = 500$ (4-tuple flattened), $|A| = 6$. Q-table $500\times6$.
+  \item The same Q-learning algorithm (equation~\ref{eq:ql-taxi}) applies
+        to both Frozen Lake and Taxi.
+  \item Tabular Q-learning fails for continuous-state environments
+        (CartPole, Atari) due to infinite state space.
+  \item DQN replaces the Q-table with a neural network
+        $Q(s,a;W)$---Sessions~13 transitions (via discretisation), Sessions~14--17
+        implement full DQN.
+\end{itemize}

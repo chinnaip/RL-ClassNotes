@@ -1,0 +1,123 @@
+%% ============================================================
+\section{Replay Memory: Formal Definition}
+%% ============================================================
+
+The replay memory buffer $\mathcal{D}$ stores tuples of \emph{previous experience}:
+
+\begin{equation}
+\mathcal{D} = \bigl\{(s,\; a,\; s',\; r,\; \langle T\rangle)\bigr\}
+\label{eq:replay-memory}
+\end{equation}
+
+where $\langle T\rangle$ is the terminal flag:
+\begin{itemize}
+  \item $\langle T\rangle = 1$: terminal state (episode ended)
+  \item $\langle T\rangle = 0$: non-terminal state
+\end{itemize}
+
+The terminal flag determines which form of the Bellman target to use:
+\begin{equation}
+y = \begin{cases}
+r & \text{if } \langle T\rangle = 1 \\
+r + \gamma\max_{a'} Q(s',a';\theta^-) & \text{if } \langle T\rangle = 0
+\end{cases}
+\label{eq:target-terminal}
+\end{equation}
+
+%% ============================================================
+\section{Policy Network vs Target Network}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Policy Network vs Target Network}
+\label{tab:policy-vs-target}
+\begin{tabular}{lll}
+\toprule
+\textbf{Property} & \textbf{Policy Network ($\theta$)} & \textbf{Target Network ($\theta^-$)} \\
+\midrule
+Weights & Trainable (updated every step) & Frozen (periodically updated) \\
+Role & Predict $Q(s,a;\theta)$ & Compute stable target $\max_{a'} Q(s',a';\theta^-)$ \\
+Update mechanism & Gradient descent / Adam & Copy from Policy NN every $C$ steps \\
+Gradient flow & Yes (backprop) & No (\texttt{torch.no\_grad()}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Target Network Sync Rule}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={Target network sync rule}]
+if step_count > network_sync_rate:  # e.g., network_sync_rate = 100
+    target_dqn.load_state_dict(policy_dqn.state_dict())
+    step_count = 0
+\end{lstlisting}
+
+Every $C = 100$ training steps, the target network weights are overwritten:
+\begin{equation}
+\theta^- \leftarrow \theta \quad \text{(every } C \text{ steps)}
+\label{eq:target-sync}
+\end{equation}
+
+\begin{keyinsight}
+Between sync events, the target $y_j = r + \gamma\max_{a'} Q(s',a';\theta^-)$ is
+\emph{fixed}. This prevents the ``chasing a moving target'' instability.
+\end{keyinsight}
+
+%% ============================================================
+\section{Full DQN Loss Function}
+%% ============================================================
+
+The MSE loss over a mini-batch:
+\begin{equation}
+E = \frac{1}{N}\sum_{i=1}^{N}\bigl(y_i - \hat{y}_i\bigr)^2
+\label{eq:dqn-mse}
+\end{equation}
+
+The full DQN objective:
+\begin{equation}
+\boxed{
+J(s,a,s') = \mathbb{E}_{a,s}\!\left[r + \gamma \max_{a'} Q(s',a';\theta^-) - Q(s,a;\theta)\right]^2
+}
+\label{eq:dqn-full-loss}
+\end{equation}
+
+%% ============================================================
+\section{DQN Theory: Complete Summary Table}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{DQN complete theory summary (Sessions 14--17)}
+\label{tab:dqn-complete}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Component} & \textbf{Definition / Role} \\
+\midrule
+Architecture & State $\to$ hidden (ReLU) $\to$ Q-values per action \\
+Loss & $J = E_{a,s}[r + \gamma\max_{a'}Q(s',a';\theta^-) - Q(s,a;\theta)]^2$ \\
+Target network & Frozen weights $\theta^-$; synced every $C=100$ steps \\
+Replay memory & Circular buffer $\{(s,a,s',r,\langle T\rangle)\}$; mini-batch breaks correlation \\
+Gradient update & $\theta^{(t+1)} = \theta^{(t)} - \nabla_\theta J$ (only Policy NN) \\
+Q-target (terminal) & $y = r$ \\
+Q-target (non-terminal) & $y = r + \gamma\max_{a'}Q(s',a';\theta^-)$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Replay memory $\mathcal{D}$ stores $(s,a,s',r,\langle T\rangle)$; terminal
+        flag: $y = r$ vs $y = r + \gamma\max Q_{\text{target}}$.
+  \item Target network sync: copy Policy NN $\to$ Target NN every 100 steps.
+  \item Full DQN loss: $J(s,a,s') = E[r + \gamma\max_{a'}Q(s',a';\theta^-)
+        - Q(s,a;\theta)]^2$.
+  \item Only Policy NN weights $\theta$ are updated; Target NN $\theta^-$ is held
+        fixed until the next sync.
+  \item Session~18 introduces policy gradient methods: directly optimising
+        $\pi_\theta(a|s)$ by gradient ascent on $J(\theta)$.
+\end{itemize}

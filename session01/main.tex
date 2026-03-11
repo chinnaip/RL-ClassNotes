@@ -1,0 +1,155 @@
+%% ============================================================
+\section{What is Reinforcement Learning?}
+%% ============================================================
+
+Reinforcement Learning (RL) is a branch of machine learning in which an
+\emph{agent} learns to make sequential decisions by interacting with an
+\emph{environment}. Unlike supervised learning (which uses labelled data) or
+unsupervised learning (which discovers structure in unlabelled data), RL learns
+purely from experience---receiving a \emph{reward signal} after each action.
+
+\begin{keyinsight}
+RL differs from supervised learning because the agent receives only an
+\textbf{evaluative} reward signal (``good'' or ``bad''), not a corrective signal
+(``do this instead''). This forces the agent to explore and discover the optimal
+behaviour on its own.
+\end{keyinsight}
+
+%% ============================================================
+\section{The Reinforcement Learning Cycle}
+%% ============================================================
+
+The core RL interaction can be summarised in a four-step cycle:
+\begin{enumerate}
+  \item The agent \textbf{observes} the current state of the environment.
+  \item The agent uses the observation and reward to \textbf{improve} its policy.
+  \item The agent sends an \textbf{action} to the environment.
+  \item The environment \textbf{transitions} to a new state and emits a reward.
+\end{enumerate}
+
+%% ============================================================
+\section{Markov Decision Processes (MDPs)}
+%% ============================================================
+
+\begin{definition}[Markov Decision Process]
+\label{def:mdp}
+An MDP is a tuple $(\Scal, \Acal, P, R, s_0, \gamma, H)$ where:
+\begin{itemize}
+  \item $\Scal$ --- set of states,
+  \item $\Acal$ --- set of actions,
+  \item $P(s' \mid s, a)$ --- transition function,
+  \item $R(s, a, s')$ --- reward function,
+  \item $s_0$ --- initial state,
+  \item $\gamma \in [0,1)$ --- discount factor,
+  \item $H$ --- horizon (number of steps).
+\end{itemize}
+\end{definition}
+
+At each timestep $t$ the agent receives observation $O_t$ and reward $R_t$,
+selects action $A_t$, and the environment transitions to $S_{t+1}$.
+The tuple $(S_t, A_t, R_{t+1}, S_{t+1})$ is called an \textbf{experience}.
+
+\subsection{Trajectory and Discounted Return}
+
+A \textbf{trajectory} $\tau$ is a sequence of state--action pairs:
+\begin{equation}
+\label{eq:trajectory-s01}
+\tau = (S_t, A_t) \to (S_{t+1}, A_{t+1}) \to \cdots \to (S_{t+T}, A_{t+T}).
+\end{equation}
+
+The agent's objective is to maximise the \textbf{discounted return}:
+\begin{equation}
+\label{eq:return-s01}
+G_t = \sum_{k=0}^{T} \gamma^k R_{t+k},
+\end{equation}
+where $\gamma < 1$ ensures convergence for infinite horizons.
+
+\begin{keyinsight}
+The recursive form $G_t = R_{t+1} + \gamma G_{t+1}$ is the key identity that
+leads directly to the Bellman equation (Session~2).
+\end{keyinsight}
+
+%% ============================================================
+\section{Fundamental Challenges}
+%% ============================================================
+
+\subsection{Challenge 1: Credit Assignment}
+
+\begin{keyinsight}[title=Credit Assignment Problem]
+Consequences of actions are \textbf{delayed} in time. A large reward may be
+received many steps after the action truly responsible for it. The agent must
+determine which past $(s, a)$ pairs deserve credit or blame for the eventual outcome.
+\end{keyinsight}
+
+\subsection{Challenge 2: Exploration vs.\ Exploitation}
+
+The agent must balance two competing objectives:
+\begin{itemize}
+  \item \textbf{Exploitation:} Choose the best-known action to maximise current reward.
+  \item \textbf{Exploration:} Try new actions to discover potentially better solutions.
+\end{itemize}
+
+The simplest solution is the \textbf{$\varepsilon$-greedy policy}:
+\begin{equation}
+\label{eq:eps-greedy}
+\pi_\varepsilon(a \mid s) =
+\begin{cases}
+  \text{random action} & \text{with probability } \varepsilon, \\
+  \arg\max_a Q(s,a) & \text{with probability } 1 - \varepsilon.
+\end{cases}
+\end{equation}
+
+\begin{example}[title=$\varepsilon$-greedy in practice]
+With $\varepsilon = 0.05$: 5\% of the time the agent explores randomly; 95\%
+of the time it exploits the best-known action. $\varepsilon$ is typically
+decayed over training---heavy exploration early, pure exploitation late.
+\end{example}
+
+%% ============================================================
+\section{The Frozen Lake Grid World}
+%% ============================================================
+
+The \textbf{Frozen Lake} environment: a $4\times4$ grid. Agent starts at $(0,0)$,
+must reach goal $G$ while avoiding holes $H$.
+
+The MDP components instantiated on Frozen Lake are:
+\begin{itemize}
+  \item $\Scal = \{0, 1, \ldots, 15\}$ (16 grid cells),
+  \item $\Acal = \{\text{left}(0), \text{down}(1), \text{right}(2), \text{up}(3)\}$,
+  \item $R(s, a, s') = +1$ if $s' = 15$ (goal), else $0$,
+  \item Stochastic transitions: intended action succeeds with $\approx$33\%.
+\end{itemize}
+
+%% ============================================================
+\section{Historical Milestones}
+%% ============================================================
+
+\begin{table}[h]
+\centering
+\caption{Key milestones in Reinforcement Learning}
+\label{tab:milestones}
+\begin{tabularx}{\textwidth}{lXX}
+\toprule
+\textbf{Era} & \textbf{Milestone} & \textbf{Significance} \\
+\midrule
+1990s & TD-Gammon & Neural network for Backgammon ($\approx10^{20}$ states) \\
+2013/2015 & Deep Q-Network (DQN) & Superhuman Atari from raw pixels \\
+2016+ & AlphaGo / AlphaZero & Superhuman Go, Chess, Shogi via RL + MCTS \\
+2022+ & RLHF (ChatGPT) & PPO-based alignment of large language models \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item The \textbf{RL cycle}: observe $\to$ improve $\to$ act $\to$ environment transitions.
+  \item The \textbf{MDP tuple} $(\Scal, \Acal, P, R, s_0, \gamma, H)$ as the mathematical backbone.
+  \item The \textbf{discounted return} $G_t = \sum_k \gamma^k R_{t+k}$ and recursive form
+        $G_t = R_{t+1} + \gamma G_{t+1}$.
+  \item Two fundamental challenges: \textbf{credit assignment} and
+        \textbf{exploration vs.\ exploitation}.
+  \item The \textbf{Frozen Lake} grid world as the running example.
+\end{itemize}

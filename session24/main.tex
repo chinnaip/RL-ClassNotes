@@ -1,0 +1,139 @@
+%% ============================================================
+\section{LLM as a Reinforcement Learning Agent}
+%% ============================================================
+
+The final session completes the course arc by applying PPO to LLM fine-tuning (RLHF):
+
+\begin{table}[h]
+\centering
+\caption{RL to LLM terminology mapping}
+\label{tab:rl-llm}
+\begin{tabular}{lll}
+\toprule
+\textbf{RL Concept} & \textbf{LLM Equivalent} & \textbf{Notes} \\
+\midrule
+Policy $\pi_\theta(a|s)$ & LLM softmax over vocabulary & Stochastic, parameterised by $\theta$ \\
+State $s_t$ & Prompt + tokens generated so far & Context window \\
+Action $a_t$ & Next generated token & Sampled from $\pi_\theta$ \\
+Trajectory $\tau$ & Complete generated response & $s_0, a_0, \ldots, a_T, r_T$ \\
+Reward $r_T$ & Human preference score & Assigned at end of response \\
+Episode & One prompt-response pair & Terminal on end-of-sequence token \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{MDP Formulation for LLMs}
+%% ============================================================
+
+\begin{itemize}
+  \item \textbf{Initial state $s_0$}: the input prompt (tokenised)
+  \item \textbf{Policy}: $\pi_\theta(a_t|s_t)$ = LLM's probability distribution over vocabulary
+  \item \textbf{Action}: token sampled from $\pi_\theta$
+  \item \textbf{Transition}: $s_{t+1} = s_t$ concatenated with $a_t$ (deterministic)
+  \item \textbf{Reward}: scalar from a reward model trained on human preferences,
+        assigned at end of generation
+\end{itemize}
+
+\begin{keyinsight}
+Post-training alignment of LLMs (ChatGPT, Gemini, Claude) is exactly this RLHF
+loop: the language model is the policy; human preference labels train the reward model;
+PPO updates the LLM to maximise expected reward while staying close to the original
+supervised fine-tuned (SFT) model via a KL penalty.
+\end{keyinsight}
+
+%% ============================================================
+\section{TRPO Surrogate Objective for LLMs}
+%% ============================================================
+
+\begin{equation}
+\max_\theta \;\mathbb{E}\!\left[\sum_t \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_\text{old}}(a_t|s_t)}\, A(s_t,a_t)\right]
+\label{eq:trpo-llm}
+\end{equation}
+
+\begin{equation}
+\text{subject to}\quad
+\mathbb{E}\!\left[KL\bigl[\pi_{\theta_\text{old}}(\cdot|s)\;\|\;\pi_\theta(\cdot|s)\bigr]\right] \leq \delta
+\label{eq:kl-llm}
+\end{equation}
+
+PPO simplifies this with the clipped surrogate $L^{CLIP}$ (Session~23).
+
+%% ============================================================
+\section{PPO Training Loop for LLMs (\texttt{trl} library)}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={PPO-RLHF training loop (\texttt{trl})}]
+epochs = 10
+for epoch in trange(epochs, desc='epoch: '):
+    for batch in tqdm(ppo_trainer.dataloader):
+        query_tensors = batch['input_ids']
+
+        queries_text = [tokenizer.decode(q, skip_special_tokens=True)
+                        for q in query_tensors]
+
+        response_tensors = ppo_trainer.model.policy.generate(
+            query_tensors, **generation_kwargs)
+        batch['response'] = [tokenizer.decode(r, skip_special_tokens=True)
+                             for r in response_tensors]
+
+        texts = [q + r for q, r in zip(queries_text, batch['response'])]
+        tokenized_reward_inputs = reward_tokenizer(
+            texts, padding=True, truncation=True,
+            max_length=reward_model.config.max_position_embeddings)
+\end{lstlisting}
+
+%% ============================================================
+\section{\texttt{PPOTrainer} Setup}
+%% ============================================================
+
+\begin{lstlisting}[language=Python, caption={\texttt{PPOTrainer} initialisation}]
+ppo_trainer = PPOTrainer(
+    args=config,
+    processing_class=tokenizer,
+    model=ref_policy,          # trainable policy LLM (actor)
+    ref_model=ref_policy,      # frozen reference model (KL penalty)
+    reward_model=reward_model, # preference-trained scorer
+    train_dataset=dataset,
+    value_model=value_model,   # critic estimating V(s)
+    data_collator=data_collator
+)
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\caption{\texttt{PPOTrainer} arguments and their RL roles}
+\label{tab:ppo-trainer}
+\begin{tabular}{lll}
+\toprule
+\textbf{Argument} & \textbf{RL Equivalent} & \textbf{Notes} \\
+\midrule
+\texttt{model} & Policy $\pi_\theta$ (actor) & LLM being fine-tuned \\
+\texttt{ref\_model} & Reference policy $\pi_\text{ref}$ & Frozen SFT model for KL penalty \\
+\texttt{reward\_model} & Reward function $R$ & Trained on human preferences \\
+\texttt{value\_model} & Critic $V_w(s)$ & Estimates state values for GAE \\
+\texttt{config} & Hyperparameters & $\gamma$, $\lambda$, $\varepsilon$, learning rate \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keyinsight}
+The \texttt{ref\_model} (frozen SFT model) is the RLHF analogue of DQN's target
+network: it provides a stable reference preventing the policy from drifting too far.
+\end{keyinsight}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item LLM as RL: policy = LLM; action = token; state = context;
+        reward = preference model score; episode = one response.
+  \item TRPO surrogate: $\max_\theta \mathbb{E}[r_t A_t]$ s.t.\ $\mathbb{E}[KL] \leq \delta$.
+  \item PPO (Session~23) replaces hard KL with clipped ratio $L^{CLIP}$.
+  \item \texttt{PPOTrainer} (\texttt{trl}): policy LLM, reference model, reward model, critic.
+  \item RLHF loop: generate responses $\to$ compute reward $\to$ PPO update.
+  \item \texttt{ref\_model} = target network analogue; KL penalty = trust region.
+  \item \textbf{Course complete}: MDP $\to$ TD $\to$ Q-learning $\to$ DQN $\to$
+        Policy Gradient $\to$ PPO $\to$ RLHF for LLMs.
+\end{itemize}

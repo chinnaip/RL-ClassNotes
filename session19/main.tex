@@ -1,0 +1,119 @@
+%% ============================================================
+\section{Policy Optimisation Problem}
+%% ============================================================
+
+The policy $\pi_\theta(a|s)$ is parameterised by $\theta$ (neural network weights).
+The policy optimisation objective is:
+
+\begin{equation}
+U(\theta) = \mathbb{E}\!\left[\sum_{t=0}^T R(s_t, a_t;\theta)\right]
+= \sum_\tau P(\tau;\theta)\, R(\tau)
+\tag{1}
+\label{eq:pg-obj1}
+\end{equation}
+
+where $P(\tau;\theta) = \prod_t P(s_{t+1}|s_t,a_t)\cdot\pi_\theta(a_t|s_t)$.
+
+We seek:
+\begin{equation}
+\max_\theta U(\theta) = \max_\theta \sum_\tau P(\tau;\theta)\, R(\tau)
+\tag{2}
+\label{eq:pg-obj2}
+\end{equation}
+
+%% ============================================================
+\section{Likelihood Ratio Policy Gradient (Eqs.\ 3--4)}
+%% ============================================================
+
+\begin{align}
+\nabla_\theta U(\theta)
+  &= \nabla_\theta \sum_\tau P(\tau;\theta)\, R(\tau) \nonumber \\
+  &= \sum_\tau P(\tau;\theta)\, \nabla_\theta \log P(\tau;\theta)\, R(\tau)
+  \tag{3}
+  \label{eq:pg-eq3}
+\end{align}
+
+\begin{equation}
+\nabla_\theta U(\theta) \approx \frac{1}{m}\sum_{i=1}^{m}
+\nabla_\theta \log P(\tau^{(i)};\theta)\, R(\tau^{(i)})
+\tag{4}
+\label{eq:pg-eq4}
+\end{equation}
+
+\begin{keyinsight}
+Equation~\eqref{eq:pg-eq4} is a gradient \emph{ascent} step:
+high-return trajectories increase the log-probability of their actions;
+low-return trajectories decrease it.
+\end{keyinsight}
+
+%% ============================================================
+\section{Decompose Paths into States and Actions (Eq.\ 5)}
+%% ============================================================
+
+Expanding $\log P(\tau^{(i)};\theta)$:
+
+\begin{align}
+\nabla_\theta \log P(\tau^{(i)};\theta)
+  &= \underbrace{\nabla_\theta \sum_{t=0}^T \log P(s_{t+1}^{(i)}\mid s_t^{(i)},a_t^{(i)})}_{= 0 \text{ (no $\theta$ dependence)}}
+     + \nabla_\theta \sum_{t=0}^T \log\pi_\theta(a_t^{(i)}\mid s_t^{(i)})
+  \nonumber \\
+  &= \nabla_\theta \sum_{t=0}^T \log\pi_\theta(a_t^{(i)}\mid s_t^{(i)})
+  \tag{5}
+  \label{eq:pg-eq5}
+\end{align}
+
+\begin{keyinsight}
+The dynamics term $\sum_t \log P(s_{t+1}|s_t,a_t)$ has \textbf{zero gradient}
+w.r.t.\ $\theta$ --- only policy log-probabilities $\sum_t \log\pi_\theta(a_t|s_t)$ survive.
+\end{keyinsight}
+
+\begin{lstlisting}[language=Python, caption={REINFORCE gradient in PyTorch}]
+loss = -log_prob * R   # negative for gradient ascent via descent
+loss.backward()         # backprop only through policy network
+\end{lstlisting}
+
+%% ============================================================
+\section{Baseline Subtraction}
+%% ============================================================
+
+\begin{equation}
+\hat{g} = \frac{1}{m}\sum_{i=1}^m \sum_{t=0}^T
+  \nabla_\theta \log\pi_\theta(a_t^{(i)}\mid s_t^{(i)})\!
+  \left(\sum_{k=t}^T R(s_k^{(i)},a_k^{(i)}) - b\right)
+\label{eq:pg-baseline}
+\end{equation}
+
+Subtracting a baseline $b$ does \emph{not} bias the gradient but reduces variance.
+Setting $b = V(s)$ gives the \textbf{advantage function}:
+\begin{equation}
+A(s,a) = G_t - V(s_t)
+\label{eq:advantage}
+\end{equation}
+
+\begin{table}[h]
+\centering
+\caption{Baseline choices and their effects}
+\label{tab:baselines}
+\begin{tabular}{llll}
+\toprule
+\textbf{Baseline $b$} & \textbf{Return used} & \textbf{Variance} & \textbf{Result} \\
+\midrule
+$b = 0$ & $R(\tau)$ & High (MC) & REINFORCE \\
+$b = $ constant & $R(\tau) - b$ & Reduced & Centred REINFORCE \\
+$b = V(s_t)$ & $G_t - V(s_t) = A(s_t,a_t)$ & Much reduced & Actor-Critic \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Policy objective (eq.~1--2): $U(\theta) = \sum_\tau P(\tau;\theta) R(\tau)$.
+  \item Likelihood ratio gradient (eq.~3): $\nabla U = \sum_\tau P\,\nabla\log P\cdot R$.
+  \item REINFORCE (eq.~4): $\frac{1}{m}\sum_i \nabla\log P(\tau^{(i)};\theta) R(\tau^{(i)})$.
+  \item Path decomposition (eq.~5): dynamics gradient $= 0$; only $\sum_t \log\pi_\theta$ survives.
+  \item Temporal structure: only reward-to-go $\sum_{k\geq t} R_k$ relevant at step $t$.
+  \item Baseline $b = V(s)$ gives advantage $A(s,a)$ --- leads to actor-critic.
+\end{itemize}

@@ -1,0 +1,93 @@
+%% ============================================================
+\section{Model-Free RL Taxonomy: Value-Based vs Policy-Based}
+%% ============================================================
+
+Policy gradient is the third branch of model-free RL:
+
+\begin{table}[h]
+\centering
+\caption{Value-based vs policy-based RL}
+\label{tab:vb-vs-pb}
+\begin{tabular}{lll}
+\toprule
+\textbf{Aspect} & \textbf{Value-Based} & \textbf{Policy-Based} \\
+\midrule
+What is learned & $Q(s,a;\theta)$ or $V(s;\theta)$ & $\pi_\theta(a|s)$ directly \\
+Action selection & $\arg\max_a Q(s,a)$ (deterministic) & Sample from $\pi_\theta(a|s)$ (stochastic) \\
+Optimisation & Minimise TD error & Maximise $J(\theta)$ by gradient ascent \\
+Examples & Q-learning, DQN & REINFORCE, PPO, A2C \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ============================================================
+\section{Policy Gradient Objective and Trajectory}
+%% ============================================================
+
+The policy gradient objective is the expected discounted return over full trajectories:
+\begin{equation}
+J(\theta) = \mathbb{E}_\tau\!\left[\sum_t \gamma R_t(\tau)\right]
+\label{eq:pg-objective}
+\end{equation}
+
+A trajectory $\tau = \{s_0, a_0, s_1, a_1, \ldots, s_T, a_T, r_T\}$ is the complete
+sequence of states, actions, and rewards in one episode.
+
+%% ============================================================
+\section{Log-Derivative (Score Function) Trick}
+%% ============================================================
+
+The gradient $\nabla_\theta J(\theta)$ uses the \textbf{log-derivative trick}:
+
+\begin{equation}
+\frac{d}{dx}\log x = \frac{1}{x} \quad\Leftrightarrow\quad \nabla x = x \cdot \nabla \log x
+\label{eq:log-deriv}
+\end{equation}
+
+Applying to $\nabla P(\tau;\theta) = P(\tau;\theta) \cdot \nabla \log P(\tau;\theta)$:
+
+\begin{align}
+\nabla_\theta J(\theta)
+  &= \sum_\tau P(\tau;\theta)\, \underbrace{\nabla_\theta \log P(\tau;\theta)}_{\text{score function}}\, R(\tau) \label{eq:score-fn} \\
+  &= \mathbb{E}_\tau\!\left[\nabla_\theta \log P(\tau;\theta)\, R(\tau)\right] \label{eq:pg-expectation}
+\end{align}
+
+\begin{keyinsight}
+The log-derivative trick converts the gradient into an
+\emph{expectation} $\mathbb{E}_\tau[\cdot]$, which can be estimated by Monte Carlo
+sampling --- no need to differentiate through $P(\tau;\theta)$ directly.
+\end{keyinsight}
+
+%% ============================================================
+\section{REINFORCE Estimator}
+%% ============================================================
+
+Approximating the expectation by a Monte Carlo average over $N$ trajectories:
+
+\begin{equation}
+\boxed{
+\nabla U(\theta) = \frac{1}{N}\sum_{i=1}^{N} \nabla_\theta \log P(\tau^i;\theta)\, R(\tau^i)
+}
+\label{eq:reinforce}
+\end{equation}
+
+Policy gradient uses \textbf{gradient ascent} (maximising $J$):
+\begin{equation}
+\theta^{(t+1)} := \theta^{(t)} + \eta\, \nabla U(\theta)
+\label{eq:grad-ascent}
+\end{equation}
+
+%% ============================================================
+\section{Session Summary}
+%% ============================================================
+
+\begin{itemize}
+  \item Policy gradient: directly parameterise $\pi_\theta(a|s)$ and optimise $\theta$
+        via gradient ascent on $J(\theta) = \mathbb{E}_\tau[\sum_t \gamma R_t]$.
+  \item Trajectory $\tau = \{s_0,a_0,\ldots,s_T,a_T,r_T\}$: one episode's
+        complete state-action-reward sequence.
+  \item \textbf{Log-derivative trick}: $\nabla P = P\cdot\nabla\log P$ converts
+        the gradient into an expectation over sampled trajectories.
+  \item \textbf{REINFORCE estimator}: $\nabla U(\theta) = \frac{1}{N}\sum_i \nabla_\theta \log P(\tau^i;\theta) R(\tau^i)$.
+  \item \textbf{Gradient ascent}: $\theta^{(t+1)} := \theta + \eta\nabla U(\theta)$.
+\end{itemize}
